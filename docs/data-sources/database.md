@@ -32,7 +32,7 @@ output "orders_db_running_version" {
 ### Read-Only
 
 - `backup` (Attributes) Backup settings. Null when they have never been set, in which case the defaults apply: 7 days and `Daily`. (see [below for nested schema](#nestedatt--backup))
-- `backup_size_bytes` (Number) Bytes every full backup and all WAL kept for the database take up in storage, manual backups included. 0 until measured.
+- `backup_size_bytes` (Number) Bytes the database's backups take up in storage, manual backups included. 0 until measured.
 - `created_at` (String) Timestamp when the database was created.
 - `current_version` (String) Full engine version the database runs, for example `18.0`.
 - `deletion_protection` (Boolean) Whether deletion protection is on, so the platform refuses to delete the database.
