@@ -21,6 +21,7 @@ on:
       - ".golangci.yaml"
       - ".goreleaser.yaml"
       - ".markdownlint-cli2.yaml"
+      - ".nvmrc"
       - ".releaserc.json"
       - "terraform-registry-manifest.json"
 
