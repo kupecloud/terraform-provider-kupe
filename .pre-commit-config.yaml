@@ -66,7 +66,7 @@ repos:
         entry: bash .github/hooks/go-env.sh env GOWORK=off go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.1.6 run --timeout=10m
         language: system
         pass_filenames: false
-        files: (\.go|^go\.(mod|sum)|^\.golangci\.yaml)$
+        files: (\.go|^go\.(mod|sum)|^\.golangci\.yaml|^Makefile)$
         stages:
           - manual
       - id: go-vet
@@ -74,7 +74,7 @@ repos:
         entry: bash .github/hooks/go-env.sh go vet ./...
         language: system
         pass_filenames: false
-        files: (\.go|^go\.(mod|sum))$
+        files: (\.go|^go\.(mod|sum)|^Makefile)$
         stages:
           - manual
       - id: go-unit-tests
@@ -82,7 +82,9 @@ repos:
         entry: bash .github/hooks/go-env.sh .github/hooks/go-unit-tests.sh
         language: system
         pass_filenames: false
-        files: (\.go|^go\.(mod|sum)|^\.github/hooks/go-unit-tests\.sh)$
+        # The tests read docs/ (internal/provider/*_test.go). The Makefile is an
+        # input of every go-env.sh hook: `make go-env` sets the toolchain.
+        files: (\.go|^go\.(mod|sum)|^docs/|^Makefile|^\.github/hooks/go-unit-tests\.sh)$
         stages:
           - manual
       - id: go-mod-tidy
@@ -90,7 +92,7 @@ repos:
         entry: bash .github/hooks/go-env.sh .github/hooks/go-mod-tidy.sh
         language: system
         pass_filenames: false
-        files: (\.go|^go\.(mod|sum)|^\.github/hooks/go-mod-tidy\.sh)$
+        files: (\.go|^go\.(mod|sum)|^Makefile|^\.github/hooks/go-mod-tidy\.sh)$
         stages:
           - manual
       - id: provider-build
