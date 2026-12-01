@@ -20,6 +20,33 @@ on:
         required: false
         default: "--all-files --show-diff-on-failure"
         type: string
+      pr-files-regex:
+        description: >-
+          Extended regex (grep -E) over repository paths, for a docs job beside
+          the code gates (github-workflows#122, ported). When set, the hooks
+          run over only the pull request's changed files that match it
+          (`--files` in place of `--all-files`), whatever else it changes,
+          workflows and hook config included; when none match, pre-commit does
+          not run. Pull requests only: any other event fails the job.
+        required: false
+        default: ""
+        type: string
+      pr-files-exclude-regex:
+        description: >-
+          Extended regex (grep -E): with pr-files-regex, or alone (every
+          changed file is then a candidate), the hooks run over only the
+          changed files it does not match. Same rules as pr-files-regex.
+        required: false
+        default: ""
+        type: string
+      setup-tools:
+        description: >-
+          Install the toolchains the code hooks need (Go and the rest). False
+          for the docs job: its hooks (whitespace, markdownlint, codespell,
+          secrets) need none, so it skips the setup and the Go cache.
+        required: false
+        default: true
+        type: boolean
       skip:
         description: >-
           Comma-separated hook ids to skip in CI (pre-commit's SKIP variable).
@@ -70,7 +97,7 @@ jobs:
           # Full history only when the path filter has to diff base and head;
           # depth 2 (the merge commit and both parents) when only the hook
           # scope needs the pull request's diff.
-          fetch-depth: ${{ inputs.paths != '' && '0' || (inputs.pr-changed-files && github.event_name == 'pull_request') && '2' || '1' }}
+          fetch-depth: ${{ inputs.paths != '' && '0' || ((inputs.pr-changed-files || inputs.pr-files-regex != '' || inputs.pr-files-exclude-regex != '') && github.event_name == 'pull_request') && '2' || '1' }}
 
       - name: Detect changed paths
         id: changes
@@ -128,8 +155,49 @@ jobs:
         shell: bash
         env:
           PR_CHANGED_FILES: ${{ inputs.pr-changed-files }}
+          PR_FILES_REGEX: ${{ inputs.pr-files-regex }}
+          PR_FILES_EXCLUDE_REGEX: ${{ inputs.pr-files-exclude-regex }}
         run: |
           set -euo pipefail
+          # pr-files-regex / pr-files-exclude-regex: only the changed files
+          # the first matches and the second does not, NUL-separated in a list
+          # the Run step reads (file names never pass through eval). Anything
+          # it cannot scope fails: every file would run hooks this job has no
+          # tools for.
+          if [ -n "$PR_FILES_REGEX" ] || [ -n "$PR_FILES_EXCLUDE_REGEX" ]; then
+            if [ "$GITHUB_EVENT_NAME" != "pull_request" ] \
+              || ! git rev-parse -q --verify 'HEAD^2^{commit}' > /dev/null \
+              || ! base="$(git rev-parse -q --verify 'HEAD^1^{commit}')"; then
+              echo "::error::pr-files-regex and pr-files-exclude-regex scope a pull request's merge commit; this run ($GITHUB_EVENT_NAME) has none"
+              exit 1
+            fi
+            list="${RUNNER_TEMP:-/tmp}/pre-commit-files"
+            # Deleted paths are left out, as pre-commit leaves them out of
+            # --from-ref/--to-ref.
+            git diff -z --name-only --diff-filter=d "$base" HEAD > "$list.all"
+            # grep exit 1 is no match; 2 is a bad pattern: fail rather than guess.
+            pick() {
+              local name="$1" flags="$2" pattern="$3" from="$4" to="$5" status
+              grep "$flags" -- "$pattern" "$from" > "$to" && status=0 || status=$?
+              if [ "$status" -ge 2 ]; then
+                echo "::error::$name is not a valid extended regex: $pattern"
+                exit 1
+              fi
+            }
+            pick pr-files-regex -zE "${PR_FILES_REGEX:-.}" "$list.all" "$list.in"
+            if [ -n "$PR_FILES_EXCLUDE_REGEX" ]; then
+              pick pr-files-exclude-regex -zvE "$PR_FILES_EXCLUDE_REGEX" "$list.in" "$list"
+            else
+              mv "$list.in" "$list"
+            fi
+            count="$(tr -cd '\0' < "$list" | wc -c | tr -d ' ')"
+            {
+              echo "mode=files"
+              echo "files=$list"
+            } >> "$GITHUB_OUTPUT"
+            echo "Hooks run over the $count changed file(s) pr-files-regex and pr-files-exclude-regex select (base $base)."
+            exit 0
+          fi
           # A pull request's checkout is its merge commit: parent 1 is the base
           # it merges into, so base..HEAD is exactly what the pull request
           # changes. Anything else (a push, a non-merge checkout, a change to
@@ -172,6 +240,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Set up Go
+        if: inputs.setup-tools
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version-file: go.mod
@@ -180,6 +249,7 @@ jobs:
       # Exact latest stable release, verified 2026-11-02. The acceptance
       # matrix below also covers the write-only floor on both runtimes.
       - name: Set up OpenTofu
+        if: inputs.setup-tools
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
           tofu_version: "1.13.2"
@@ -203,6 +273,7 @@ jobs:
           PRE_COMMIT_ARGS: ${{ inputs.pre-commit-args }}
           SCOPE: ${{ steps.scope.outputs.mode }}
           FROM_REF: ${{ steps.scope.outputs.from }}
+          FILES_LIST: ${{ steps.scope.outputs.files }}
           SKIP: ${{ inputs.skip }}
           PRE_COMMIT_COLOR: always
         run: |
@@ -220,6 +291,23 @@ jobs:
               fi
             done
             args=("${scoped[@]}")
+          fi
+          if [ "$SCOPE" = "files" ]; then
+            files=()
+            while IFS= read -r -d '' f; do
+              files+=("$f")
+            done < "$FILES_LIST"
+            if [ "${#files[@]}" -eq 0 ]; then
+              echo "pr-files-regex and pr-files-exclude-regex select no changed file: no hook to run."
+              exit 0
+            fi
+            scoped=()
+            for a in "${args[@]}"; do
+              if [ "$a" != "--all-files" ] && [ "$a" != "-a" ]; then
+                scoped+=("$a")
+              fi
+            done
+            args=("${scoped[@]}" --files "${files[@]}")
           fi
           if [ -n "$SKIP" ]; then
             echo "::warning::Skipping hooks in CI: $SKIP"
@@ -254,6 +342,9 @@ jobs:
 
   acceptance-matrix:
     name: acceptance (${{ matrix.runtime }} ${{ matrix.version }})
+    # Not in the docs job (docs.yaml): it checks only root markdown, which no
+    # test reads.
+    if: inputs.pr-files-regex == '' && inputs.pr-files-exclude-regex == ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
