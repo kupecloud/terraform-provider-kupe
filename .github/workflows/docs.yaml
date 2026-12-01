@@ -1,0 +1,38 @@
+name: Docs
+
+# Docs-only pull requests (kupe-cli/terraform-provider-kupe/hello-kupe docs
+# check, notes/reviews/2026-12-01-ci/impl-docsonly.md). pr.yaml's `paths`
+# leave the files below out, so a pull request that changes only them runs
+# this one job instead: the doc hooks (whitespace, markdownlint, codespell,
+# secrets) over only these files, on ubuntu-latest with no Go or other
+# toolchain (setup-tools false), and no Go build, vet or test. A pull request
+# that also changes code runs pr.yaml as well, in parallel, so this adds no
+# wait to it. Keep these paths and pr.yaml's in step: every file must be
+# under one of the two.
+#
+# docs/ is not here: it is the generated Terraform Registry output
+# (tfplugindocs), and Go tests check it against the provider's code
+# (internal/provider/*_test.go), so it stays in pr.yaml.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "*.md"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Docs
+    uses: ./.github/workflows/gates.yaml
+    with:
+      pre-commit-args: --all-files --show-diff-on-failure --hook-stage manual
+      skip: govulncheck,go-unit-tests
+      setup-tools: false
+      pr-files-regex: ^[^/]+\.md$

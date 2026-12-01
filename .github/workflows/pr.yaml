@@ -4,7 +4,9 @@ on:
   pull_request:
     branches:
       - main
-    # Every file a gate hook reads.
+    # Every file a gate hook reads. The top-level *.md are docs.yaml's: a
+    # pull request that changes only them runs only that light job. Keep the
+    # two lists in step.
     paths:
       - "go.mod"
       - "go.sum"
@@ -16,7 +18,6 @@ on:
       - "templates/**"
       - "test/**"
       - "Makefile"
-      - "README.md"
       - ".pre-commit-config.yaml"
       - ".golangci.yaml"
       - ".goreleaser.yaml"
