@@ -212,7 +212,7 @@ func (r *ClusterResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 				},
 			},
 			"version": schema.StringAttribute{
-				Description: "Kubernetes version, for example `1.35`.",
+				Description: "Kubernetes version, for example `1.36`.",
 				Optional:    true,
 				Computed:    true,
 				PlanModifiers: []planmodifier.String{

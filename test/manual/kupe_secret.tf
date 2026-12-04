@@ -45,8 +45,7 @@ variable "existing_cluster" {
 resource "kupe_cluster" "secret_smoke" {
   count = var.existing_cluster == "" ? 1 : 0
 
-  name    = "smoke-secret-cluster"
-  version = "1.35"
+  name = "smoke-secret-cluster"
 
   resources = {
     cpu     = "2"
@@ -60,7 +59,7 @@ locals {
 }
 
 resource "kupe_secret" "smoke" {
-  tags = { purpose = "provider-smoke", owner = "platform" }
+  tags        = { purpose = "provider-smoke", owner = "platform" }
   name        = "smoke-secret"
   secret_path = "smoke/test-credentials"
 

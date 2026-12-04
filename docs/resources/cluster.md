@@ -85,7 +85,7 @@ output "prod_eu1_ha_ready" {
 - `tags` (Map of String) Your tags on this resource. Terraform manages the whole map: tags added elsewhere are removed on the next apply, and removing this attribute clears them. Tags set by an app environment are not shown here.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `type` (String, Deprecated) **Deprecated.** Cluster type. Only `shared` is supported, and it is the default; the platform refuses `dedicated` with the error code `CLUSTER_DEDICATED_UNSUPPORTED`. Remove it from your configuration. The attribute stays in the schema so that existing state still loads.
-- `version` (String) Kubernetes version, for example `1.35`.
+- `version` (String) Kubernetes version, for example `1.36`.
 
 ### Read-Only
 
