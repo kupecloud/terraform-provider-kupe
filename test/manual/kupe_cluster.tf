@@ -3,14 +3,14 @@
 # Verifies:
 #   - 201 from POST /clusters
 #   - operator reconciles status.phase to Ready (~5-8 min on dev)
-#   - update path: changing version triggers a PATCH (not a recreate)
+#   - version is left unset, so the platform picks its default and state
+#     records it
 #   - destroy: kubectl get managedcluster -n tenant-kupe-test returns empty
 
 resource "kupe_cluster" "smoke" {
   tags = { purpose = "provider-smoke", owner = "platform" }
-  name    = "smoke-cluster"
-  type    = "shared"
-  version = "1.35"
+  name = "smoke-cluster"
+  type = "shared"
 
   resources = {
     cpu     = "2"
