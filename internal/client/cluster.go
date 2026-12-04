@@ -7,6 +7,7 @@ import (
 
 // Cluster represents a managed cluster in the API response.
 type Cluster struct {
+	Tags             map[string]string   `json:"tags"`
 	Name             string              `json:"name"`
 	DisplayName      string              `json:"displayName"` // Deprecated: mirrors Name; kept for API compatibility.
 	Type             string              `json:"type"`
@@ -78,6 +79,7 @@ type ClusterStatus struct {
 
 // CreateClusterRequest is the body for creating a cluster.
 type CreateClusterRequest struct {
+	Tags             map[string]string   `json:"tags,omitempty"`
 	Name             string              `json:"name"`
 	DisplayName      string              `json:"displayName,omitempty"` // Deprecated: accepted and ignored by kupe-api.
 	Type             string              `json:"type"`
@@ -91,6 +93,7 @@ type CreateClusterRequest struct {
 // uses *bool so the provider can distinguish "no change" (nil) from "set to
 // false" (the operator rejects true → false in v1).
 type PatchClusterRequest struct {
+	Tags             *map[string]string  `json:"tags,omitempty"`
 	Version          *string             `json:"version,omitempty"`
 	Resources        *ResourceQuantities `json:"resources,omitempty"`
 	Alerts           any                 `json:"alerts,omitempty"`

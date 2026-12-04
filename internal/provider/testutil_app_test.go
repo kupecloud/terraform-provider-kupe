@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -87,7 +86,7 @@ func (m *mockKupeAPI) serveApps(w http.ResponseWriter, r *http.Request) {
 			mockError(w, http.StatusConflict, "", "app already exists")
 			return
 		}
-		app := map[string]any{"name": name, "uid": "app-" + m.nextRV(), "generation": 1, "createdAt": "2026-01-01T00:00:00Z", "deletionProtection": body["deletionProtection"] != false, "status": map[string]any{"phase": "Pending", "observedGeneration": 0}}
+		app := map[string]any{"tags": mockTags(body), "name": name, "uid": "app-" + m.nextRV(), "generation": 1, "createdAt": "2026-01-01T00:00:00Z", "deletionProtection": body["deletionProtection"] != false, "status": map[string]any{"phase": "Pending", "observedGeneration": 0}}
 		m.apps[name] = app
 		w.Header().Set("ETag", mockAppETag(app))
 		w.WriteHeader(http.StatusCreated)
@@ -141,8 +140,15 @@ func (m *mockKupeAPI) serveApps(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodPatch:
-		app["deletionProtection"] = body["deletionProtection"]
-		app["generation"] = app["generation"].(int) + 1
+		if v, ok := body["deletionProtection"]; ok {
+			app["deletionProtection"] = v
+		}
+		if v, ok := body["tags"]; ok {
+			app["tags"] = v
+		}
+		if _, tagged := body["tags"]; !tagged || len(body) > 1 {
+			app["generation"] = app["generation"].(int) + 1
+		}
 		w.Header().Set("ETag", mockAppETag(app))
 		mustEncodeJSON(w, app)
 	case http.MethodDelete:
@@ -173,5 +179,5 @@ func (m *mockKupeAPI) serveApps(w http.ResponseWriter, r *http.Request) {
 }
 
 func mockAppETag(app map[string]any) string {
-	return fmt.Sprintf(`"%s.%d"`, app["uid"], app["generation"])
+	return mockTaggedETag(app["uid"].(string), app["generation"], app["tags"])
 }

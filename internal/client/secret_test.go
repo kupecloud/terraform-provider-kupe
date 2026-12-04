@@ -96,7 +96,7 @@ func TestSecretKeysRequestContract(t *testing.T) {
 				if method == http.MethodPost {
 					_, _, err = c.CreateSecret(context.Background(), CreateSecretRequest{Name: "config", SecretPath: "app/config", Sync: targets})
 				} else {
-					_, _, err = c.UpdateSecret(context.Background(), "config", `"1"`, PatchSecretRequest{Sync: targets})
+					_, _, err = c.UpdateSecret(context.Background(), "config", `"1"`, PatchSecretRequest{Sync: &targets})
 				}
 				if err != nil {
 					t.Fatal(err)
@@ -168,7 +168,7 @@ func TestUpdateSecret(t *testing.T) {
 
 	c := mock.client("acme")
 	_, etag, err := c.UpdateSecret(context.Background(), "db-pass", `"v1"`, PatchSecretRequest{
-		Sync: []SyncTarget{{Cluster: "staging", Namespace: "default"}},
+		Sync: &[]SyncTarget{{Cluster: "staging", Namespace: "default"}},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -75,6 +75,7 @@ type RegistryBindingResource struct {
 }
 
 type RegistryBindingResourceModel struct {
+	Tags            types.Map      `tfsdk:"tags"`
 	Registry        types.String   `tfsdk:"registry"`
 	Cluster         types.String   `tfsdk:"cluster"`
 	Name            types.String   `tfsdk:"name"`
@@ -139,10 +140,14 @@ var registryBindingKind = serviceKind[RegistryBindingResourceModel, client.Regis
 		},
 	},
 	settingsChanged: func(prior *RegistryBindingResourceModel, current *client.RegistryBinding) []string {
-		if slices.Equal(setStrings(prior.PushNamespaces), sortedCopy(current.PushNamespaces)) {
-			return nil
+		var changed []string
+		if tagsChanged(prior.Tags, current.Tags) {
+			changed = append(changed, "tags")
 		}
-		return []string{"push_namespaces"}
+		if !slices.Equal(setStrings(prior.PushNamespaces), sortedCopy(current.PushNamespaces)) {
+			changed = append(changed, "push_namespaces")
+		}
+		return changed
 	},
 	stillDeleting: func(m *RegistryBindingResourceModel) string {
 		return fmt.Sprintf("The platform accepted the delete, but cluster connection %q was still being removed "+
@@ -221,7 +226,7 @@ func (r *RegistryBindingResource) Metadata(_ context.Context, req resource.Metad
 
 func (r *RegistryBindingResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Connects a cluster to your tenant's Kupe container registry. Every pod in the cluster can " +
+		Description: "Connects a cluster to your tenant's Kupe container registry. Updates that only change `tags` return once accepted, without waiting for readiness. Every pod in the cluster can " +
 			"then pull its images, and the pull credential stays on the platform: it never enters the cluster. " +
 			"Each namespace in `push_namespaces` also gets a Secret with a push credential. A cluster has one " +
 			"connection, named after it, and the cluster must already exist. Pods that were running before the " +
@@ -229,6 +234,7 @@ func (r *RegistryBindingResource) Schema(ctx context.Context, _ resource.SchemaR
 			"`cluster`, `registry` or `secret_name` replaces the connection and reissues its credentials. " +
 			"Credentials are never returned by the API or stored in Terraform state.",
 		Attributes: map[string]schema.Attribute{
+			"tags": tagsAttribute(),
 			"registry": schema.StringAttribute{
 				Description: "Registry to connect to. A tenant has one registry, named `registry`: this is the " +
 					"default and the only value accepted.",
@@ -343,7 +349,7 @@ func (r *RegistryBindingResource) Create(ctx context.Context, req resource.Creat
 	}
 
 	cluster := plan.Cluster.ValueString()
-	binding, etag, err := r.client.CreateRegistryBinding(ctx, plan.Registry.ValueString(), client.CreateRegistryBindingRequest{
+	binding, etag, err := r.client.CreateRegistryBinding(ctx, plan.Registry.ValueString(), client.CreateRegistryBindingRequest{Tags: tagsToAPI(plan.Tags),
 		Cluster:        cluster,
 		PushNamespaces: setStrings(plan.PushNamespaces),
 		SecretName:     plan.SecretName.ValueString(),
@@ -363,10 +369,8 @@ func (r *RegistryBindingResource) Create(ctx context.Context, req resource.Creat
 	}
 }
 
-// Update sends a changed `push_namespaces` as the complete new list, then
-// waits until the platform has delivered it. Every other argument requires
-// replacement, so when it is unchanged only `timeouts` changed: the
-// connection is refreshed and the new timeouts recorded.
+// Update replaces changed push namespaces and waits for their delivery. Tags
+// alone return after PATCH; changes confined to timeouts only refresh state.
 func (r *RegistryBindingResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan, state RegistryBindingResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -375,15 +379,18 @@ func (r *RegistryBindingResource) Update(ctx context.Context, req resource.Updat
 		return
 	}
 
-	var send patchFunc[client.RegistryBinding]
+	patch := client.PatchRegistryBindingRequest{Tags: tagsPatch(plan.Tags, state.Tags)}
 	if namespaces := setStrings(plan.PushNamespaces); !slices.Equal(namespaces, setStrings(state.PushNamespaces)) {
+		patch.PushNamespaces = &namespaces
+	}
+	var send patchFunc[client.RegistryBinding]
+	if patch.PushNamespaces != nil || patch.Tags != nil {
 		registry, name := plan.Registry.ValueString(), plan.Name.ValueString()
 		send = func(ctx context.Context, etag string) (*client.RegistryBinding, string, error) {
-			return r.client.UpdateRegistryBinding(ctx, registry, name, etag,
-				client.PatchRegistryBindingRequest{PushNamespaces: namespaces})
+			return r.client.UpdateRegistryBinding(ctx, registry, name, etag, patch)
 		}
 	}
-	r.update(ctx, &plan, &state, state.ETag.ValueString(), send, true, &resp.State, &resp.Diagnostics)
+	r.update(ctx, &plan, &state, state.ETag.ValueString(), send, patch.PushNamespaces != nil, &resp.State, &resp.Diagnostics)
 }
 
 // ImportState accepts "registry/<cluster>".
@@ -399,6 +406,7 @@ func (r *RegistryBindingResource) ImportState(ctx context.Context, req resource.
 }
 
 func mapRegistryBindingToState(b *client.RegistryBinding, etag string, state *RegistryBindingResourceModel) {
+	state.Tags = tagsFromAPI(b.Tags)
 	registry := b.Registry
 	if registry == "" {
 		registry = registryName

@@ -17,6 +17,7 @@ type ClusterDataSource struct {
 }
 
 type ClusterDataSourceModel struct {
+	Tags             types.Map    `tfsdk:"tags"`
 	Name             types.String `tfsdk:"name"`
 	DisplayName      types.String `tfsdk:"display_name"`
 	Type             types.String `tfsdk:"type"`
@@ -37,6 +38,7 @@ func (d *ClusterDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 	resp.Schema = schema.Schema{
 		Description: "Reads a Kupe cluster by name.",
 		Attributes: map[string]schema.Attribute{
+			"tags": tagsDataSourceAttribute(),
 			"name": schema.StringAttribute{
 				Description: "Cluster name to look up.",
 				Required:    true,
@@ -119,6 +121,7 @@ func (d *ClusterDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		return
 	}
 
+	state.Tags = tagsFromAPI(cluster.Tags)
 	state.DisplayName = types.StringValue(cluster.DisplayName)
 	state.Type = types.StringValue(cluster.Type)
 	state.Version = types.StringValue(cluster.Version)

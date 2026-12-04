@@ -27,6 +27,7 @@ func (d *DatabaseDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 	resp.Schema = schema.Schema{
 		Description: "Reads a Kupe database by name. Credentials are never returned.",
 		Attributes: map[string]schema.Attribute{
+			"tags": tagsDataSourceAttribute(),
 			"postgres": schema.SingleNestedAttribute{Computed: true, Description: "The database's PostgreSQL databases, declared roles, extensions and connection pooler.", Attributes: map[string]schema.Attribute{
 				"pooler": schema.SingleNestedAttribute{Computed: true, Description: poolerReadDescription, Attributes: map[string]schema.Attribute{
 					"enabled":   schema.BoolAttribute{Computed: true, Description: "Whether the pooler is turned on."},

@@ -189,7 +189,7 @@ func (m *mockKupeAPI) createRegistry(w http.ResponseWriter, r *http.Request) {
 	}
 	protected, set := body["deletionProtection"].(bool)
 	rv := m.nextRV()
-	reg := map[string]any{
+	reg := map[string]any{"tags": mockTags(body),
 		"name": name, "storageLimit": limit, "deletionProtection": protected || !set,
 		"generation": 1,
 		"status": map[string]any{
@@ -267,7 +267,7 @@ func (m *mockKupeAPI) patchRegistry(w http.ResponseWriter, r *http.Request, name
 	var body map[string]any
 	mustDecodeJSON(r, &body)
 	for key := range body {
-		if key != "storageLimit" && key != "deletionProtection" {
+		if key != "storageLimit" && key != "deletionProtection" && key != "tags" {
 			mockError(w, http.StatusBadRequest, "", fmt.Sprintf("invalid request body: json: unknown field %q", key))
 			return
 		}
@@ -295,7 +295,12 @@ func (m *mockKupeAPI) patchRegistry(w http.ResponseWriter, r *http.Request, name
 	if v, ok := body["deletionProtection"].(bool); ok {
 		reg["deletionProtection"] = v
 	}
-	reg["generation"] = reg["generation"].(int) + 1
+	if v, ok := body["tags"]; ok {
+		reg["tags"] = v
+	}
+	if _, tagged := body["tags"]; !tagged || len(body) > 1 {
+		reg["generation"] = reg["generation"].(int) + 1
+	}
 	rv := m.nextRV()
 	reg["resourceVersion"] = rv
 	w.Header().Set("ETag", `"`+rv+`"`)
@@ -362,7 +367,7 @@ func (m *mockKupeAPI) createRegistryBinding(w http.ResponseWriter, r *http.Reque
 	var body map[string]any
 	mustDecodeJSON(r, &body)
 	for key := range body {
-		if !slices.Contains([]string{"cluster", "name", "pushNamespaces", "secretName"}, key) {
+		if !slices.Contains([]string{"cluster", "name", "pushNamespaces", "secretName", "tags"}, key) {
 			mockError(w, http.StatusBadRequest, "", fmt.Sprintf("invalid request body: json: unknown field %q", key))
 			return
 		}
@@ -394,7 +399,7 @@ func (m *mockKupeAPI) createRegistryBinding(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	rv := m.nextRV()
-	binding := map[string]any{
+	binding := map[string]any{"tags": mockTags(body),
 		"name": cluster, "registry": "registry", "cluster": cluster, "pushNamespaces": push,
 		"secretName": secretName,
 		"status": map[string]any{
@@ -491,12 +496,16 @@ func (m *mockKupeAPI) patchRegistryBinding(w http.ResponseWriter, r *http.Reques
 	var body map[string]any
 	mustDecodeJSON(r, &body)
 	for key := range body {
-		if key != "pushNamespaces" {
+		if key != "pushNamespaces" && key != "tags" {
 			mockError(w, http.StatusBadRequest, "", fmt.Sprintf("invalid request body: json: unknown field %q", key))
 			return
 		}
 	}
 	push, ok := mockStringList(body["pushNamespaces"])
+	_, pushPresent := body["pushNamespaces"]
+	if !pushPresent {
+		push, ok = binding["pushNamespaces"].([]string)
+	}
 	if !ok {
 		mockError(w, http.StatusBadRequest, "",
 			"pushNamespaces is required: send the new list ([] removes every push namespace)")
@@ -513,6 +522,9 @@ func (m *mockKupeAPI) patchRegistryBinding(w http.ResponseWriter, r *http.Reques
 				return
 			}
 		}
+	}
+	if v, ok := body["tags"]; ok {
+		binding["tags"] = v
 	}
 	binding["pushNamespaces"] = push
 	binding["lag"] = m.registryBindingLagOnPatch

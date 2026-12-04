@@ -34,6 +34,7 @@ type AppResource struct {
 }
 
 type AppResourceModel struct {
+	Tags               types.Map      `tfsdk:"tags"`
 	Name               types.String   `tfsdk:"name"`
 	DeletionProtection types.Bool     `tfsdk:"deletion_protection"`
 	Phase              types.String   `tfsdk:"phase"`
@@ -68,10 +69,14 @@ var appKind = serviceKind[AppResourceModel, client.App]{
 		failed: func(app *client.App) (time.Duration, bool) { return 0, appPhase(app) == phaseTerminating },
 	},
 	settingsChanged: func(prior *AppResourceModel, current *client.App) []string {
-		if prior.DeletionProtection.ValueBool() != current.DeletionProtection {
-			return []string{"deletion_protection"}
+		var changed []string
+		if tagsChanged(prior.Tags, current.Tags) {
+			changed = append(changed, "tags")
 		}
-		return nil
+		if prior.DeletionProtection.ValueBool() != current.DeletionProtection {
+			changed = append(changed, "deletion_protection")
+		}
+		return changed
 	},
 	deleteRefused: func(m *AppResourceModel, err error) (string, string, bool) {
 		if !client.IsDeletionProtected(err) {
@@ -90,8 +95,9 @@ func (r *AppResource) Metadata(_ context.Context, req resource.MetadataRequest, 
 
 func (r *AppResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a Kupe app: its name and deletion protection. Each place the app runs is a `kupe_app_environment`. Create and update wait until the platform has applied the app's settings, without waiting for its environments. To destroy the app, turn deletion protection off and apply, then destroy its environments before the app. No cluster is deleted.",
+		Description: "Manages a Kupe app: its name and deletion protection. Updates that only change `tags` return once accepted, without waiting for readiness. Each place the app runs is a `kupe_app_environment`. Create and update wait until the platform has applied the app's settings, without waiting for its environments. To destroy the app, turn deletion protection off and apply, then destroy its environments before the app. No cluster is deleted.",
 		Attributes: map[string]schema.Attribute{
+			"tags":                tagsAttribute(),
 			"name":                schema.StringAttribute{Required: true, Description: "App name: an RFC 1123 label of at most 32 characters without `--`.", Validators: appNameValidators(32), PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"deletion_protection": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true), Description: "Protects the app from deletion. Defaults to `true`. Set it to `false` and apply before you destroy the app.", PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}},
 			"phase":               schema.StringAttribute{Computed: true, Description: "Current app phase."},
@@ -135,7 +141,7 @@ func (r *AppResource) Create(ctx context.Context, req resource.CreateRequest, re
 		return
 	}
 	protected := plan.DeletionProtection.ValueBool()
-	app, etag, err := r.client.CreateApp(ctx, client.CreateAppRequest{Name: plan.Name.ValueString(), DeletionProtection: &protected})
+	app, etag, err := r.client.CreateApp(ctx, client.CreateAppRequest{Tags: tagsToAPI(plan.Tags), Name: plan.Name.ValueString(), DeletionProtection: &protected})
 	if err != nil {
 		resp.Diagnostics.AddError("failed to create app", apiErrorDetail(err))
 		return
@@ -183,14 +189,18 @@ func (r *AppResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		return app, etag, err
 	}
 	var accepted *client.App
-	var send patchFunc[client.App]
+	patch := client.PatchAppRequest{Tags: tagsPatch(plan.Tags, state.Tags)}
 	if !plan.DeletionProtection.Equal(state.DeletionProtection) {
 		protected := plan.DeletionProtection.ValueBool()
+		patch.DeletionProtection = &protected
+	}
+	var send patchFunc[client.App]
+	if patch.DeletionProtection != nil || patch.Tags != nil {
 		send = func(ctx context.Context, etag string) (*client.App, string, error) {
 			if _, _, err := kind.get(ctx, r.client, &state); err != nil {
 				return nil, "", err
 			}
-			app, nextETag, err := r.client.PatchApp(ctx, plan.Name.ValueString(), etag, client.PatchAppRequest{DeletionProtection: &protected})
+			app, nextETag, err := r.client.PatchApp(ctx, plan.Name.ValueString(), etag, patch)
 			if err == nil {
 				accepted = app
 			}
@@ -198,7 +208,7 @@ func (r *AppResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		}
 	}
 	guarded.update(ctx, &plan, &state, state.ETag.ValueString(), send, false, &resp.State, &resp.Diagnostics)
-	if resp.Diagnostics.HasError() || accepted == nil {
+	if resp.Diagnostics.HasError() || accepted == nil || patch.DeletionProtection == nil {
 		return
 	}
 	timeout, diags := plan.Timeouts.Update(ctx, appKind.defaults.update)
@@ -217,6 +227,7 @@ func appPhase(app *client.App) string {
 }
 
 func mapAppToState(app *client.App, etag string, state *AppResourceModel) {
+	state.Tags = tagsFromAPI(app.Tags)
 	state.Name = types.StringValue(app.Name)
 	state.DeletionProtection = types.BoolValue(app.DeletionProtection)
 	state.Phase = types.StringValue(appPhase(app))

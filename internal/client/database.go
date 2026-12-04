@@ -10,6 +10,7 @@ import (
 // Database is a managed database in the API response. The API never returns
 // credentials: they reach applications only through bindings.
 type Database struct {
+	Tags               map[string]string   `json:"tags"`
 	Postgres           *DatabasePostgres   `json:"postgres,omitempty"`
 	Name               string              `json:"name"`
 	Engine             string              `json:"engine"`
@@ -83,6 +84,7 @@ func (s *DatabaseStatus) PoolerReady() bool {
 
 // CreateDatabaseRequest is the body for creating a database.
 type CreateDatabaseRequest struct {
+	Tags             map[string]string   `json:"tags,omitempty"`
 	Postgres         *DatabasePostgres   `json:"postgres,omitempty"`
 	Name             string              `json:"name"`
 	Engine           string              `json:"engine,omitempty"`
@@ -101,8 +103,9 @@ type CreateDatabaseRequest struct {
 }
 
 // PatchDatabaseRequest is the JSON merge patch for a database. Nil fields
-// are left unchanged; these five are the only fields the API can change.
+// are left unchanged.
 type PatchDatabaseRequest struct {
+	Tags               *map[string]string  `json:"tags,omitempty"`
 	Postgres           *DatabasePostgres   `json:"postgres,omitempty"`
 	Version            *string             `json:"version,omitempty"`
 	Resources          *ResourceQuantities `json:"resources,omitempty"`
@@ -116,6 +119,7 @@ type PatchDatabaseRequest struct {
 // DatabaseBinding grants one role of a database to namespaces of one
 // cluster.
 type DatabaseBinding struct {
+	Tags                 map[string]string  `json:"tags"`
 	LogicalDatabase      string             `json:"logicalDatabase"`
 	FirstLogicalDatabase string             `json:"-"`
 	RoleName             string             `json:"roleName"`
@@ -217,6 +221,7 @@ func findCondition(conditions []Condition, t string) Condition {
 // CreateDatabaseBindingRequest is the body for creating a binding. The
 // database comes from the request path.
 type CreateDatabaseBindingRequest struct {
+	Tags            map[string]string   `json:"tags,omitempty"`
 	LogicalDatabase string              `json:"logicalDatabase,omitempty"`
 	RoleName        string              `json:"roleName,omitempty"`
 	Credentials     *BindingCredentials `json:"credentials,omitempty"`
@@ -229,6 +234,7 @@ type CreateDatabaseBindingRequest struct {
 
 // PatchDatabaseBindingRequest replaces namespaces and/or enables dedicated credentials.
 type PatchDatabaseBindingRequest struct {
+	Tags        *map[string]string  `json:"tags,omitempty"`
 	Credentials *BindingCredentials `json:"credentials,omitempty"`
 	Namespaces  []string            `json:"namespaces,omitempty"`
 }

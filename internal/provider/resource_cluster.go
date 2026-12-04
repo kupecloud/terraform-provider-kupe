@@ -77,6 +77,7 @@ type clusterStatusModel struct {
 }
 
 type ClusterResourceModel struct {
+	Tags             types.Map       `tfsdk:"tags"`
 	Name             types.String    `tfsdk:"name"`
 	DisplayName      types.String    `tfsdk:"display_name"`
 	Type             types.String    `tfsdk:"type"`
@@ -157,7 +158,7 @@ func (r *ClusterResource) Metadata(_ context.Context, req resource.MetadataReque
 
 func (r *ClusterResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a Kupe cluster. Create and Update wait until the cluster is `Running` with the change " +
+		Description: "Manages a Kupe cluster. Updates that only change `tags` return once accepted, without waiting for readiness. Create and Update wait until the cluster is `Running` with the change " +
 			"applied. They fail straight away if the cluster is being deleted (`Terminating`), and after 2 " +
 			"minutes if it stays `Degraded` once the platform has picked up the change; a cluster that was " +
 			"already `Degraded` gets the chance to recover with the change. If the timeout runs out first, the " +
@@ -172,6 +173,7 @@ func (r *ClusterResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 			"The same happens whether you delete the cluster with Terraform, the `kupe` CLI or the " +
 			"Kupe console.",
 		Attributes: map[string]schema.Attribute{
+			"tags": tagsAttribute(),
 			"name": schema.StringAttribute{
 				Description: "Cluster name: a lowercase DNS label that starts with a letter and has no `--`. The tenant " +
 					"and cluster names together can be at most 52 characters, and the platform refuses a longer " +
@@ -336,7 +338,7 @@ func (r *ClusterResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	createReq := client.CreateClusterRequest{
+	createReq := client.CreateClusterRequest{Tags: tagsToAPI(plan.Tags),
 		Name:             plan.Name.ValueString(),
 		DisplayName:      plan.DisplayName.ValueString(),
 		Type:             plan.Type.ValueString(),
@@ -385,7 +387,8 @@ func (r *ClusterResource) Update(ctx context.Context, req resource.UpdateRequest
 	}
 
 	var send patchFunc[client.Cluster]
-	if patch, hasChanges := clusterPatch(&plan, &state); hasChanges {
+	patch, hasChanges := clusterPatch(&plan, &state)
+	if hasChanges {
 		name := plan.Name.ValueString()
 		send = func(ctx context.Context, etag string) (*client.Cluster, string, error) {
 			return r.client.UpdateCluster(ctx, name, etag, patch)
@@ -394,7 +397,7 @@ func (r *ClusterResource) Update(ctx context.Context, req resource.UpdateRequest
 	// A version bump rolls the vCluster (Running, Upgrading, Running) and a
 	// resources change is applied in place: either way the wait ends once
 	// the cluster is Running at the post-PATCH generation.
-	r.update(ctx, &plan, &state, state.ETag.ValueString(), send, true, &resp.State, &resp.Diagnostics)
+	r.update(ctx, &plan, &state, state.ETag.ValueString(), send, patch.Version != nil || patch.Resources != nil || patch.HighAvailability != nil || patch.Alerts != nil, &resp.State, &resp.Diagnostics)
 }
 
 // clusterPatch builds the merge patch for the fields that differ between
@@ -437,7 +440,8 @@ func clusterPatch(plan, state *ClusterResourceModel) (client.PatchClusterRequest
 	// HA changes are handled by RequiresReplace on the high_availability
 	// attribute — Terraform will destroy + recreate the cluster rather
 	// than Update, so this never sees an HA diff.
-	return patchReq, hasChanges
+	patchReq.Tags = tagsPatch(plan.Tags, state.Tags)
+	return patchReq, hasChanges || patchReq.Tags != nil
 }
 
 // clusterPhase is c's phase, "" when it has no status yet.
@@ -463,6 +467,9 @@ func clusterConverged(c *client.Cluster) bool {
 // can change whose value in current differs from prior.
 func clusterSettingsChanged(prior *ClusterResourceModel, current *client.Cluster) []string {
 	var changed []string
+	if tagsChanged(prior.Tags, current.Tags) {
+		changed = append(changed, "tags")
+	}
 	if !types.StringValue(current.Version).Equal(prior.Version) {
 		changed = append(changed, "version")
 	}
@@ -497,6 +504,7 @@ func nonEmptyResources(m *ResourcesModel) *ResourcesModel {
 }
 
 func mapClusterToState(c *client.Cluster, etag string, state *ClusterResourceModel) {
+	state.Tags = tagsFromAPI(c.Tags)
 	state.Name = types.StringValue(c.Name)
 	// DisplayName is deliberately NOT mapped from the API: the attribute is
 	// deprecated/ignored and the API mirrors `name` in the response. The

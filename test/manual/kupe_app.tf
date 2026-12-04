@@ -9,11 +9,13 @@ data "kupe_app_image" "smoke" {
 }
 
 resource "kupe_app" "smoke" {
+  tags = { purpose = "provider-smoke", owner = "platform" }
   name                = "smoke-app"
   deletion_protection = false
 }
 
 resource "kupe_app_environment" "smoke" {
+  tags = { purpose = "provider-smoke", environment = "test" }
   app                 = kupe_app.smoke.name
   name                = "staging"
   cluster             = kupe_cluster.smoke.name

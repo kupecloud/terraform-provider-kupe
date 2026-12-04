@@ -137,6 +137,7 @@ type legacySecretModel struct {
 
 func (r *legacySecretResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	r.SecretResource.Schema(ctx, req, resp)
+	delete(resp.Schema.Attributes, "tags")
 	delete(resp.Schema.Attributes, "sync_status")
 	delete(resp.Schema.Attributes, "values_wo")
 	delete(resp.Schema.Attributes, "values_wo_version")
@@ -237,7 +238,7 @@ func TestAccSecretResourceLegacyStateNoDiff(t *testing.T) {
 					acc.TestCheckNoResourceAttr(secretAddr, "sync_status.#"), acc.TestCheckNoResourceAttr(secretAddr, "sync.0.keys.#"), syncCheck,
 				)},
 				{Config: config, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories(), ConfigPlanChecks: acc.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}, Check: acc.ComposeAggregateTestCheckFunc(
-					acc.TestCheckResourceAttr(secretAddr, "sync_status.#", statusCount), acc.TestCheckNoResourceAttr(secretAddr, "sync.0.keys.#"), syncCheck,
+					acc.TestCheckResourceAttr(secretAddr, "tags.%", "0"), acc.TestCheckResourceAttr(secretAddr, "sync_status.#", statusCount), acc.TestCheckNoResourceAttr(secretAddr, "sync.0.keys.#"), syncCheck,
 				)},
 			}})
 			if len(mock.secretRequests) != 1 {

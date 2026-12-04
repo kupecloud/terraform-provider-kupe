@@ -1,9 +1,14 @@
 package provider
 
 import (
+	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	datasourceschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/kupecloud/terraform-provider-kupe/internal/client"
@@ -107,4 +112,26 @@ func stringOrNull(s string) types.String {
 		return types.StringNull()
 	}
 	return types.StringValue(s)
+}
+
+// tagsAttribute owns the complete explicit tag map; omission clears it.
+func tagsAttribute() schema.MapAttribute {
+	return schema.MapAttribute{
+		ElementType: types.StringType, Optional: true, Computed: true,
+		Default:     mapdefault.StaticValue(tagsFromAPI(nil)),
+		Description: "Your tags on this resource. Terraform manages the whole map: tags added elsewhere are removed on the next apply, and removing this attribute clears them. Tags set by an app environment are not shown here.",
+		Validators: []validator.Map{
+			mapvalidator.SizeAtMost(50),
+			mapvalidator.KeysAre(stringvalidator.LengthBetween(1, 128)),
+			mapvalidator.ValueStringsAre(stringvalidator.LengthAtMost(256)),
+			mapvalidator.NoNullValues(),
+		},
+	}
+}
+
+func tagsDataSourceAttribute() datasourceschema.MapAttribute {
+	return datasourceschema.MapAttribute{
+		ElementType: types.StringType, Computed: true,
+		Description: "Tags on this resource. Tags set by an app environment are not shown here.",
+	}
 }

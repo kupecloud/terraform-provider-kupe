@@ -36,6 +36,7 @@ type AppEnvironmentResource struct {
 }
 
 type AppEnvironmentResourceModel struct {
+	Tags                  types.Map      `tfsdk:"tags"`
 	App                   types.String   `tfsdk:"app"`
 	Name                  types.String   `tfsdk:"name"`
 	Cluster               types.String   `tfsdk:"cluster"`
@@ -98,6 +99,7 @@ func (r *AppEnvironmentResource) Metadata(_ context.Context, req resource.Metada
 
 func (r *AppEnvironmentResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	attrs := map[string]schema.Attribute{
+		"tags":                tagsAttribute(),
 		"app":                 schema.StringAttribute{Required: true, Description: "App identity. Reference `kupe_app.this.name` to order creation and deletion.", Validators: appNameValidators(32), PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 		"name":                schema.StringAttribute{Required: true, Description: "Environment name: an RFC 1123 label of at most 20 characters without `--`.", Validators: appNameValidators(20), PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 		"cluster":             schema.StringAttribute{Required: true, Description: "Cluster that runs the environment. Changing it replaces the environment.", Validators: clusterRefValidators(), PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
@@ -127,7 +129,7 @@ func (r *AppEnvironmentResource) Schema(ctx context.Context, _ resource.SchemaRe
 	} {
 		attrs[key] = schema.StringAttribute{Computed: true, Description: description, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}}
 	}
-	resp.Schema = schema.Schema{Description: "Manages one Kupe app environment. Applying deploying settings requests a release. A failed first deployment remains in state without taint; a failed update records the accepted settings and reports an error. Increase deployment_revision by one to retry. Destroying the environment deletes its namespace and everything in it; the cluster is kept. Turn deletion protection off and apply before destroying. Connect databases in the `databases` list. A `kupe_secret` or `kupe_database_binding` you add to the namespace yourself blocks destroying the environment until you remove it.", Attributes: attrs}
+	resp.Schema = schema.Schema{Description: "Manages one Kupe app environment. Updates that only change `tags` return once accepted, without waiting for readiness. Applying deploying settings requests a release. A failed first deployment remains in state without taint; a failed update records the accepted settings and reports an error. Increase deployment_revision by one to retry. Destroying the environment deletes its namespace and everything in it; the cluster is kept. Turn deletion protection off and apply before destroying. Connect databases in the `databases` list. A `kupe_secret` or `kupe_database_binding` you add to the namespace yourself blocks destroying the environment until you remove it.", Attributes: attrs}
 }
 
 // appDatabasesAttribute is the environment's complete list of database

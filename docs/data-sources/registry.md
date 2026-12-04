@@ -37,3 +37,4 @@ output "registry_storage_used_bytes" {
 - `storage_limit` (String) The registry's own storage limit, for example `10Gi`. Null when the plan's limit applies.
 - `storage_limit_bytes` (Number) The storage limit in force, in bytes. `-1` means unlimited. Null until the platform has applied a limit.
 - `storage_used_bytes` (Number) What the registry stores, in bytes, as last measured by the platform.
+- `tags` (Map of String) Tags on this resource. Tags set by an app environment are not shown here.

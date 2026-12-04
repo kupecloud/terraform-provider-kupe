@@ -47,6 +47,7 @@ type SecretResource struct {
 }
 
 type SecretResourceModel struct {
+	Tags            types.Map      `tfsdk:"tags"`
 	ValuesWO        types.Map      `tfsdk:"values_wo"`
 	ValuesWOVersion types.Int64    `tfsdk:"values_wo_version"`
 	SourceVersion   types.Int64    `tfsdk:"source_version"`
@@ -106,10 +107,14 @@ var secretKind = serviceKind[SecretResourceModel, client.Secret]{
 		// does not publish the ReconcileFailed condition used by notApplied.
 	},
 	settingsChanged: func(prior *SecretResourceModel, current *client.Secret) []string {
-		if secretTargetsEqual(extractSyncTargets(prior.Sync), current.Sync) {
-			return nil
+		var changed []string
+		if tagsChanged(prior.Tags, current.Tags) {
+			changed = append(changed, "tags")
 		}
-		return []string{"sync"}
+		if !secretTargetsEqual(extractSyncTargets(prior.Sync), current.Sync) {
+			changed = append(changed, "sync")
+		}
+		return changed
 	},
 	stillDeleting: func(m *SecretResourceModel) string {
 		return fmt.Sprintf("The platform accepted the delete, but secret %q was still being removed when the delete timeout ran out. "+
@@ -191,11 +196,12 @@ func (r *SecretResource) Metadata(_ context.Context, req resource.MetadataReques
 
 func (r *SecretResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a Kupe Cloud secret: a Vault path whose values Kupe delivers as Kubernetes Secrets to the cluster namespaces you list. " +
+		Description: "Manages a Kupe Cloud secret: a Vault path whose values Kupe delivers as Kubernetes Secrets to the cluster namespaces you list. Updates that only change `tags` return once accepted, without waiting for readiness. " +
 			"Write values with `values_wo` and `values_wo_version`, which need OpenTofu 1.11 or Terraform 1.11.1 or later. " +
 			"The values never reach plan or state, and destroying the secret keeps them in Vault. " +
 			"Create and Update wait until every target has the current values and removed targets are withdrawn; the timeouts default to 2 minutes.",
 		Attributes: map[string]schema.Attribute{
+			"tags": tagsAttribute(),
 			"values_wo": schema.MapAttribute{
 				Description: "Complete set of values to store, replacing what is there. Write-only and sensitive, so never stored in plan or state. Set it with `values_wo_version` and change that number for each write. Removing both keeps the stored values.",
 				ElementType: types.StringType, Optional: true, Sensitive: true, WriteOnly: true,
@@ -305,7 +311,7 @@ func (r *SecretResource) Create(ctx context.Context, req resource.CreateRequest,
 			return
 		}
 	}
-	s, etag, err := r.client.CreateSecret(ctx, client.CreateSecretRequest{
+	s, etag, err := r.client.CreateSecret(ctx, client.CreateSecretRequest{Tags: tagsToAPI(plan.Tags),
 		Name: plan.Name.ValueString(), SecretPath: plan.SecretPath.ValueString(), Sync: extractSyncTargets(plan.Sync),
 	})
 	if err != nil {
@@ -360,13 +366,21 @@ func (r *SecretResource) Update(ctx context.Context, req resource.UpdateRequest,
 		// and their last observed version are retained.
 		plan.SourceVersion = state.SourceVersion
 	}
-	var send patchFunc[client.Secret]
+	patch := client.PatchSecretRequest{Tags: tagsPatch(plan.Tags, state.Tags)}
 	if !plan.Sync.Equal(state.Sync) {
+		sync := extractSyncTargets(plan.Sync)
+		if sync == nil {
+			sync = []client.SyncTarget{}
+		}
+		patch.Sync = &sync
+	}
+	var send patchFunc[client.Secret]
+	if patch.Sync != nil || patch.Tags != nil {
 		send = func(ctx context.Context, etag string) (*client.Secret, string, error) {
-			return r.client.UpdateSecret(ctx, plan.Name.ValueString(), etag, client.PatchSecretRequest{Sync: extractSyncTargets(plan.Sync)})
+			return r.client.UpdateSecret(ctx, plan.Name.ValueString(), etag, patch)
 		}
 	}
-	lifecycle.update(ctx, &plan, &state, state.ETag.ValueString(), send, true, &resp.State, &resp.Diagnostics)
+	lifecycle.update(ctx, &plan, &state, state.ETag.ValueString(), send, patch.Sync != nil || lifecycle.kind.ready.waitOnRead, &resp.State, &resp.Diagnostics)
 }
 
 func extractSyncTargets(list types.List) []client.SyncTarget {
@@ -401,6 +415,7 @@ func secretTargetsEqual(a, b []client.SyncTarget) bool {
 }
 
 func mapSecretToState(s *client.Secret, etag string, state *SecretResourceModel) {
+	state.Tags = tagsFromAPI(s.Tags)
 	// The apply configuration is the only place values may be read.
 	state.ValuesWO = types.MapNull(types.StringType)
 	state.Name = types.StringValue(s.Name)

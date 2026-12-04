@@ -71,12 +71,15 @@ func (m *mockKupeAPI) serveAppEnvironment(w http.ResponseWriter, r *http.Request
 		if err := json.Unmarshal(data, &request); err != nil {
 			panic(err)
 		}
+		if request.Tags == nil {
+			request.Tags = map[string]string{}
+		}
 		key = app + "/" + request.Environment
 		if m.appEnvironments[key] != nil {
 			mockError(w, http.StatusConflict, "", "environment already exists")
 			return
 		}
-		env := &client.AppEnvironment{App: app, Environment: request.Environment, Cluster: request.Cluster, UID: "env-" + m.nextRV(), Name: app + "-" + request.Environment, Generation: 1, DeploymentRevision: 1, Runtime: request.Runtime, Secrets: request.Secrets, Databases: mockDefaultAppDatabases(request.Databases), Domains: request.Domains, DeletionProtection: request.DeletionProtection == nil || *request.DeletionProtection, Status: &client.AppEnvironmentStatus{Phase: "Provisioning", Namespace: "app-" + app + "-" + request.Environment, Address: "https://" + app + "-" + request.Environment + ".example.com"}}
+		env := &client.AppEnvironment{Tags: request.Tags, App: app, Environment: request.Environment, Cluster: request.Cluster, UID: "env-" + m.nextRV(), Name: app + "-" + request.Environment, Generation: 1, DeploymentRevision: 1, Runtime: request.Runtime, Secrets: request.Secrets, Databases: mockDefaultAppDatabases(request.Databases), Domains: request.Domains, DeletionProtection: request.DeletionProtection == nil || *request.DeletionProtection, Status: &client.AppEnvironmentStatus{Phase: "Provisioning", Namespace: "app-" + app + "-" + request.Environment, Address: "https://" + app + "-" + request.Environment + ".example.com"}}
 		m.appEnvironments[key] = env
 		m.appMockRelease(key, env)
 		m.appEnvironmentOnGet = m.appEnvironmentAfterWrite
@@ -164,6 +167,9 @@ func (m *mockKupeAPI) serveAppEnvironment(w http.ResponseWriter, r *http.Request
 		if err := json.Unmarshal(data, &patch); err != nil {
 			panic(err)
 		}
+		if patch.Tags != nil {
+			env.Tags = *patch.Tags
+		}
 		if patch.Runtime != nil {
 			env.Runtime = patch.Runtime
 		}
@@ -179,7 +185,9 @@ func (m *mockKupeAPI) serveAppEnvironment(w http.ResponseWriter, r *http.Request
 		if patch.DeletionProtection != nil {
 			env.DeletionProtection = *patch.DeletionProtection
 		}
-		env.Generation++
+		if _, tagged := body["tags"]; !tagged || len(body) > 1 {
+			env.Generation++
+		}
 		if !reflect.DeepEqual(mockReleaseRuntime(priorRuntime), mockReleaseRuntime(env.Runtime)) || !reflect.DeepEqual(priorSecrets, mockReleaseSecrets(env.Runtime, env.Secrets)) || !reflect.DeepEqual(priorDatabases, env.Databases) {
 			m.appMockRelease(key, env)
 		} else {
@@ -212,7 +220,7 @@ func (m *mockKupeAPI) serveAppEnvironment(w http.ResponseWriter, r *http.Request
 }
 
 func mockAppEnvironmentETag(env *client.AppEnvironment) string {
-	return fmt.Sprintf(`"%s.%d"`, env.UID, env.Generation)
+	return mockTaggedETag(env.UID, env.Generation, env.Tags)
 }
 
 func (m *mockKupeAPI) appMockRelease(key string, env *client.AppEnvironment) {

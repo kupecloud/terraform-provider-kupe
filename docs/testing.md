@@ -2,7 +2,7 @@
 title: "Testing"
 description: "Two-layer test strategy for the kupe terraform provider — mock-backed acceptance tests for fast CI coverage, plus manual smoke against the live dev API for release validation."
 owner: platform-team
-lastReviewed: "2026-11-05"
+lastReviewed: "2026-12-04"
 ---
 
 ## Overview
@@ -50,6 +50,7 @@ The write-only secret tests inspect real saved-plan and state JSON, enforce the 
 
 | Resource | Test file | Lifecycle | Import | Notes |
 |---|---|---|---|---|
+| All eight taggable resources | [resource_tags_test.go](../internal/provider/resource_tags_test.go), [tags_test.go](../internal/provider/tags_test.go), client wire tests | tags create, in-place value update, removal clears; tags-only PATCH carries only tags with If-Match | cluster and secret verify and clean imported plan; no writes | whole-map remote drift and concurrent tag conflicts on cluster/secret; no readiness polling on cluster/secret/app environment; 50-pair, byte-length and null-value plan validation; database no-wait every-field guard; legacy secret/binding state refresh gains an empty tag map without writes; cluster/database/registry data sources read tags |
 | `kupe_app` | [resource_app_test.go](../internal/provider/resource_app_test.go) | create, protection update, protected destroy refusal, deletion confirmation | ✓ verify | app identity waits only for observed generation; switched-off create hint and unavailable refresh keep state; explicit empty reviewed environment set prevents unmanaged namespace cascade |
 | `kupe_app_environment` | [resource_app_environment_acceptance_test.go](../internal/provider/resource_app_environment_acceptance_test.go), [resource_app_environment_wait_test.go](../internal/provider/resource_app_environment_wait_test.go), [resource_app_environment_test.go](../internal/provider/resource_app_environment_test.go) | create, complete settings update, revision retry, guarded deletion | ✓ verify (`app/environment`) | first failure/timeout warns with untainted state; `runtime.autoscaling` sent on create and PATCH, removed as an explicit null, `replicas` alone under autoscaling makes no release, a min_pods above max_pods fails at validate, a response or state without it reads as null; failed updates keep accepted settings with no unchanged resend; recovery remains a failed request; revision plan checks and PATCH-before-retry ETags; immutable protected replacement; digest-only images; domain-only updates skip release waits; requested-release history and UID verification; conservative unverified outcome before pin; independent namespace delivery guard; apps-off cleanup and coded unavailable refresh; parallel for_each ETag retry; delete timeout continues cleanup |
 | `kupe_cluster` | [resource_cluster_test.go](../internal/provider/resource_cluster_test.go) | create, update version | ✓ verify | display_name updates not yet covered; name validator (starts with a letter, no `--`, at most 63 characters); the Create/Update wait, ETag retry and delete ([resource_cluster_wait_test.go](../internal/provider/resource_cluster_wait_test.go)): resources update waits for the post-PATCH generation and through Upgrading, rides out Degraded at the new generation within the 2 minute grace (the order the platform produces when the change heals a Degraded cluster), fails on Degraded beyond the grace and at once on Terminating, a timeout while Degraded fails, a timeout before the change is seen warns, a timeout while the platform fails to apply the change fails, a Degraded create is tainted and replaced, a stale ETag is retried once when only status moved and a concurrent spec change is reported, a delete is retried on 409 and times out with the delete hint; high_availability kept when unset ([resource_database_wait_test.go](../internal/provider/resource_database_wait_test.go)) |
@@ -161,6 +162,8 @@ TF_VAR_existing_cluster=<cluster-name> tofu apply -target=kupe_secret.smoke -aut
 # When done
 tofu destroy -auto-approve
 ```
+
+For the pre-release tag smoke, follow [resource tags smoke](../runbooks/resource-tags-smoke.md) after the API tag routes are deployed.
 
 ### What to verify visually
 

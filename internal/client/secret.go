@@ -8,13 +8,14 @@ import (
 
 // Secret represents a managed secret in the API response.
 type Secret struct {
-	Name            string        `json:"name"`
-	Generation      int64         `json:"generation"`
-	SecretPath      string        `json:"secretPath"`
-	Sync            []SyncTarget  `json:"sync,omitempty"`
-	Status          *SecretStatus `json:"status,omitempty"`
-	ResourceVersion string        `json:"resourceVersion"`
-	CreatedAt       string        `json:"createdAt"`
+	Tags            map[string]string `json:"tags"`
+	Name            string            `json:"name"`
+	Generation      int64             `json:"generation"`
+	SecretPath      string            `json:"secretPath"`
+	Sync            []SyncTarget      `json:"sync,omitempty"`
+	Status          *SecretStatus     `json:"status,omitempty"`
+	ResourceVersion string            `json:"resourceVersion"`
+	CreatedAt       string            `json:"createdAt"`
 }
 
 // SyncTarget defines a cluster/namespace to sync a secret to.
@@ -58,16 +59,17 @@ type SecretTargetStatus struct {
 // "no sync configured." Without this, Create with `sync = []` would
 // silently drop the field — confusing when paired with the Update path.
 type CreateSecretRequest struct {
-	Name       string       `json:"name"`
-	SecretPath string       `json:"secretPath"`
-	Sync       []SyncTarget `json:"sync"`
+	Tags       map[string]string `json:"tags,omitempty"`
+	Name       string            `json:"name"`
+	SecretPath string            `json:"secretPath"`
+	Sync       []SyncTarget      `json:"sync"`
 }
 
-// PatchSecretRequest is the body for updating a secret's sync targets.
-// `sync` is intentionally not `omitempty` — sending an empty array is
-// the documented way to clear all sync targets for the secret.
+// PatchSecretRequest updates tags and/or sync targets. Nil leaves sync
+// unchanged; a pointer to an empty array clears all targets.
 type PatchSecretRequest struct {
-	Sync []SyncTarget `json:"sync"`
+	Tags *map[string]string `json:"tags,omitempty"`
+	Sync *[]SyncTarget      `json:"sync,omitempty"`
 }
 
 // GetSecret returns a single managed secret.

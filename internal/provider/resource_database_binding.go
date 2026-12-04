@@ -66,6 +66,7 @@ type DatabaseBindingResource struct {
 }
 
 type DatabaseBindingResourceModel struct {
+	Tags             types.Map      `tfsdk:"tags"`
 	LogicalDatabase  types.String   `tfsdk:"logical_database"`
 	RoleName         types.String   `tfsdk:"role_name"`
 	Credentials      types.Object   `tfsdk:"credentials"`
@@ -139,6 +140,9 @@ var databaseBindingKind = serviceKind[DatabaseBindingResourceModel, client.Datab
 	},
 	settingsChanged: func(prior *DatabaseBindingResourceModel, current *client.DatabaseBinding) []string {
 		var changed []string
+		if tagsChanged(prior.Tags, current.Tags) {
+			changed = append(changed, "tags")
+		}
 		if !slices.Equal(setStrings(prior.Namespaces), sortedCopy(current.Namespaces)) {
 			changed = append(changed, "namespaces")
 		}
@@ -205,7 +209,7 @@ func (r *DatabaseBindingResource) Schema(ctx context.Context, _ resource.SchemaR
 	// Every argument but `namespaces` replaces the binding when it changes.
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
-		Description: "Gives namespaces in one cluster access to a Kupe database, with one role. The platform " +
+		Description: "Gives namespaces in one cluster access to a Kupe database, with one role. Updates that only change `tags` return once accepted, without waiting for readiness. The platform " +
 			"puts a Service named after the database and a credentials Secret in each listed namespace and opens " +
 			"the network path; other namespaces get neither. A binding lists 1 to 10 namespaces, and all bindings " +
 			"of one database together list at most 20. Create and Update fail straight away if a namespace is " +
@@ -219,6 +223,7 @@ func (r *DatabaseBindingResource) Schema(ctx context.Context, _ resource.SchemaR
 			"binding of the same database still lists that namespace. With shared credentials the password does " +
 			"not change, so rotate the role's credentials if that namespace should no longer know it.",
 		Attributes: map[string]schema.Attribute{
+			"tags":              tagsAttribute(),
 			"logical_database":  schema.StringAttribute{Optional: true, Computed: true, Description: "PostgreSQL database to bind. Leave it out to bind the first database, which for a restored instance is the first name it kept from its source. Changing it replaces the binding. An added database's name is part of the default Secret name; see `name` for the default binding name. If a default name is taken, set `name` or `secret_name`.", Validators: logicalNameValidators(53), PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()}},
 			"role_name":         schema.StringAttribute{Optional: true, Description: "Declared role granted by a custom binding. Required for custom and refused for built-in roles. Changing it replaces the binding.", Validators: []validator.String{stringvalidator.LengthBetween(1, 63), stringvalidator.RegexMatches(bindingRoleNamePattern, "must start with a lowercase letter and contain only lowercase letters, numbers or _")}, PlanModifiers: replace},
 			"credentials":       bindingCredentialsSchema(),
@@ -334,7 +339,7 @@ func (r *DatabaseBindingResource) Create(ctx context.Context, req resource.Creat
 		return
 	}
 
-	createReq := client.CreateDatabaseBindingRequest{
+	createReq := client.CreateDatabaseBindingRequest{Tags: tagsToAPI(plan.Tags),
 		LogicalDatabase: plan.LogicalDatabase.ValueString(),
 		Name:            plan.Name.ValueString(),
 		Cluster:         plan.Cluster.ValueString(),
@@ -371,7 +376,7 @@ func (r *DatabaseBindingResource) Update(ctx context.Context, req resource.Updat
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	var patch client.PatchDatabaseBindingRequest
+	patch := client.PatchDatabaseBindingRequest{Tags: tagsPatch(plan.Tags, state.Tags)}
 	if namespaces := setStrings(plan.Namespaces); !slices.Equal(namespaces, setStrings(state.Namespaces)) {
 		patch.Namespaces = namespaces
 	}
@@ -379,7 +384,7 @@ func (r *DatabaseBindingResource) Update(ctx context.Context, req resource.Updat
 		patch.Credentials = &client.BindingCredentials{Dedicated: bindingDedicated(plan.Credentials)}
 	}
 	var send patchFunc[client.DatabaseBinding]
-	if patch.Namespaces != nil || patch.Credentials != nil {
+	if patch.Namespaces != nil || patch.Credentials != nil || patch.Tags != nil {
 		database, name := plan.Database.ValueString(), plan.Name.ValueString()
 		send = func(ctx context.Context, etag string) (*client.DatabaseBinding, string, error) {
 			return r.client.UpdateDatabaseBinding(ctx, database, name, etag, patch)
@@ -390,7 +395,7 @@ func (r *DatabaseBindingResource) Update(ctx context.Context, req resource.Updat
 	if rotate {
 		plan.Credentials = bindingCredentialsValue(bindingDedicated(plan.Credentials), priorTrigger)
 	}
-	r.update(ctx, &plan, &state, state.ETag.ValueString(), send, true, &resp.State, &resp.Diagnostics)
+	r.update(ctx, &plan, &state, state.ETag.ValueString(), send, patch.Namespaces != nil || patch.Credentials != nil || rotate, &resp.State, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -481,6 +486,7 @@ func parseDatabaseBindingImportID(id string) (database, name string, ok bool) {
 }
 
 func mapDatabaseBindingToState(b *client.DatabaseBinding, etag string, state *DatabaseBindingResourceModel) {
+	state.Tags = tagsFromAPI(b.Tags)
 	state.Name = types.StringValue(b.Name)
 	state.Database = types.StringValue(b.Database)
 	state.Cluster = types.StringValue(b.Cluster)

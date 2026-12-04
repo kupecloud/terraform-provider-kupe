@@ -100,10 +100,10 @@ func TestLogicalDatabasePatchAndProtectionOnly(t *testing.T) {
 	}
 	protection := false
 	patch.DeletionProtection = &protection
-	if protectionOnly(patch) {
+	if noWaitOnly(patch) {
 		t.Fatal("database append skipped convergence wait")
 	}
-	if !protectionOnly(client.PatchDatabaseRequest{DeletionProtection: &protection}) {
+	if !noWaitOnly(client.PatchDatabaseRequest{DeletionProtection: &protection}) {
 		t.Fatal("protection-only update must stay available")
 	}
 	got := settingsChanged(&prior.databaseModel, plan.databaseModel)

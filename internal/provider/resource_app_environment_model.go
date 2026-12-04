@@ -237,6 +237,7 @@ func appRuntimeToObject(runtime *client.AppRuntime) types.Object {
 }
 
 func mapAppEnvironmentToState(env *client.AppEnvironment, etag string, m *AppEnvironmentResourceModel) {
+	m.Tags = tagsFromAPI(env.Tags)
 	m.App, m.Name, m.Cluster = types.StringValue(env.App), types.StringValue(env.Environment), types.StringValue(env.Cluster)
 	m.DeletionProtection, m.DeploymentRevision = types.BoolValue(env.DeletionProtection), types.Int64Value(env.DeploymentRevision)
 	m.Runtime = appRuntimeToObject(env.Runtime)
@@ -278,21 +279,25 @@ func appReleaseName(ref *client.AppReleaseRef) types.String {
 	return stringOrNull(ref.Name)
 }
 
-// appEnvironmentPatch sends the complete plan's lists with any settings patch.
-// Even a protection-only patch carries all lists, so list removals never become
-// omissions during a combined update. This does not change deploymentRevision.
+// appEnvironmentPatch replaces complete lists for settings changes. Tags and
+// protection alone omit deployment settings; only the retry route changes
+// deploymentRevision.
 func appEnvironmentPatch(ctx context.Context, plan, prior *AppEnvironmentResourceModel) (client.PatchAppEnvironmentRequest, bool, diag.Diagnostics) {
-	runtime, secrets, databases, domains, diags := appEnvironmentSettings(ctx, plan)
+	tags := tagsPatch(plan.Tags, prior.Tags)
 	changed := !plan.Runtime.Equal(prior.Runtime) || !plan.Secrets.Equal(prior.Secrets) || !plan.Databases.Equal(prior.Databases) || !plan.Domains.Equal(prior.Domains) || !plan.DeletionProtection.Equal(prior.DeletionProtection)
-	if diags.HasError() || !changed {
+	if !changed {
+		return client.PatchAppEnvironmentRequest{Tags: tags}, tags != nil, nil
+	}
+	runtime, secrets, databases, domains, diags := appEnvironmentSettings(ctx, plan)
+	if diags.HasError() {
 		return client.PatchAppEnvironmentRequest{}, false, diags
 	}
 	protected := plan.DeletionProtection.ValueBool()
 	if plan.Runtime.Equal(prior.Runtime) && plan.Secrets.Equal(prior.Secrets) && plan.Databases.Equal(prior.Databases) && plan.Domains.Equal(prior.Domains) {
 		// The API serves protection-only cleanup while Apps are off.
-		return client.PatchAppEnvironmentRequest{DeletionProtection: &protected}, true, diags
+		return client.PatchAppEnvironmentRequest{Tags: tags, DeletionProtection: &protected}, true, diags
 	}
-	return client.PatchAppEnvironmentRequest{Runtime: runtime, Secrets: &secrets, Databases: &databases, Domains: &domains, DeletionProtection: &protected}, true, diags
+	return client.PatchAppEnvironmentRequest{Tags: tags, Runtime: runtime, Secrets: &secrets, Databases: &databases, Domains: &domains, DeletionProtection: &protected}, true, diags
 }
 
 // Only secret entries referenced by runtime.env contribute to a release. Changing

@@ -34,7 +34,7 @@ func (*legacyDatabaseBindingResource) ValidateConfig(context.Context, resource.V
 }
 func (r *legacyDatabaseBindingResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	r.DatabaseBindingResource.Schema(ctx, req, resp)
-	for _, key := range []string{"role_name", "credentials", "observed_rotation", "logical_database"} {
+	for _, key := range []string{"role_name", "credentials", "observed_rotation", "logical_database", "tags"} {
 		delete(resp.Schema.Attributes, key)
 	}
 	status := resp.Schema.Attributes["namespace_status"].(schema.ListNestedAttribute)
@@ -123,7 +123,7 @@ func TestAccDatabaseBindingLegacyStateNoDiff(t *testing.T) {
 	config := testAccDatabaseBindingConfig(mock.url(), "prod", ns("api", "worker"), "readwrite", "")
 	acc.UnitTest(t, acc.TestCase{Steps: []acc.TestStep{
 		{Config: config, ProtoV6ProviderFactories: old, Check: acc.TestCheckNoResourceAttr("kupe_database_binding.test", "credentials.dedicated")},
-		{Config: config, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories(), ConfigPlanChecks: acc.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}, Check: acc.ComposeAggregateTestCheckFunc(acc.TestCheckResourceAttr("kupe_database_binding.test", "credentials.dedicated", "false"), acc.TestCheckResourceAttr("kupe_database_binding.test", "namespace_status.0.delivered_rotation", ""), acc.TestCheckResourceAttr("kupe_database_binding.test", "namespace_status.#", "2"))},
+		{Config: config, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories(), ConfigPlanChecks: acc.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}, Check: acc.ComposeAggregateTestCheckFunc(acc.TestCheckResourceAttr("kupe_database_binding.test", "tags.%", "0"), acc.TestCheckResourceAttr("kupe_database_binding.test", "credentials.dedicated", "false"), acc.TestCheckResourceAttr("kupe_database_binding.test", "namespace_status.0.delivered_rotation", ""), acc.TestCheckResourceAttr("kupe_database_binding.test", "namespace_status.#", "2"))},
 	}})
 	if len(mock.databaseBindingRequests) != 1 {
 		t.Errorf("old state refresh caused API writes: %v", mock.databaseBindingRequests)

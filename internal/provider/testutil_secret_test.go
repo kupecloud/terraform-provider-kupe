@@ -44,7 +44,7 @@ func (m *mockKupeAPI) handleSecret(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		m.secretRequests = append(m.secretRequests, mockRequest{method: r.Method, body: body})
-		s = map[string]any{"name": name, "secretPath": body["secretPath"], "sync": sliceOrEmpty(body["sync"]),
+		s = map[string]any{"tags": mockTags(body), "name": name, "secretPath": body["secretPath"], "sync": sliceOrEmpty(body["sync"]),
 			"generation": 1, "status": map[string]any{"phase": "Pending", "observedGeneration": 0},
 			"resourceVersion": m.nextRV(), "createdAt": "2024-01-01T00:00:00Z"}
 		m.secrets[name] = s
@@ -104,8 +104,15 @@ func (m *mockKupeAPI) handleSecret(w http.ResponseWriter, r *http.Request) {
 			mockError(w, http.StatusPreconditionFailed, "", "resource has been modified (ETag mismatch)")
 			return
 		}
-		s["sync"] = sliceOrEmpty(body["sync"])
-		s["generation"] = s["generation"].(int) + 1
+		if v, ok := body["tags"]; ok {
+			s["tags"] = v
+		}
+		if v, ok := body["sync"]; ok {
+			s["sync"] = sliceOrEmpty(v)
+		}
+		if _, tagged := body["tags"]; !tagged || len(body) > 1 {
+			s["generation"] = s["generation"].(int) + 1
+		}
 		s["resourceVersion"] = m.nextRV()
 		if m.secretStatusesOnPatch != nil {
 			m.secretStatuses = m.secretStatusesOnPatch
