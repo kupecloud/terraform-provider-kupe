@@ -2,12 +2,12 @@
 page_title: "kupe_registry_binding Resource - kupe"
 subcategory: ""
 description: |-
-  Connects a cluster to your tenant's Kupe container registry. Every pod in the cluster can then pull its images, and the pull credential stays on the platform: it never enters the cluster. Each namespace in push_namespaces also gets a Secret with a push credential. A cluster has one connection, named after it, and the cluster must already exist. Pods that were running before the connection was made keep their old settings: restart them to pull from the registry. Changing cluster, registry or secret_name replaces the connection and reissues its credentials. Credentials are never returned by the API or stored in Terraform state.
+  Connects a cluster to your tenant's Kupe container registry. Updates that only change tags return once accepted, without waiting for readiness. Every pod in the cluster can then pull its images, and the pull credential stays on the platform: it never enters the cluster. Each namespace in push_namespaces also gets a Secret with a push credential. A cluster has one connection, named after it, and the cluster must already exist. Pods that were running before the connection was made keep their old settings: restart them to pull from the registry. Changing cluster, registry or secret_name replaces the connection and reissues its credentials. Credentials are never returned by the API or stored in Terraform state.
 ---
 
 # kupe_registry_binding (Resource)
 
-Connects a cluster to your tenant's Kupe container registry. Every pod in the cluster can then pull its images, and the pull credential stays on the platform: it never enters the cluster. Each namespace in `push_namespaces` also gets a Secret with a push credential. A cluster has one connection, named after it, and the cluster must already exist. Pods that were running before the connection was made keep their old settings: restart them to pull from the registry. Changing `cluster`, `registry` or `secret_name` replaces the connection and reissues its credentials. Credentials are never returned by the API or stored in Terraform state.
+Connects a cluster to your tenant's Kupe container registry. Updates that only change `tags` return once accepted, without waiting for readiness. Every pod in the cluster can then pull its images, and the pull credential stays on the platform: it never enters the cluster. Each namespace in `push_namespaces` also gets a Secret with a push credential. A cluster has one connection, named after it, and the cluster must already exist. Pods that were running before the connection was made keep their old settings: restart them to pull from the registry. Changing `cluster`, `registry` or `secret_name` replaces the connection and reissues its credentials. Credentials are never returned by the API or stored in Terraform state.
 
 ## Example Usage
 
@@ -62,6 +62,7 @@ Create and Update wait until the connection is `Ready` with every push namespace
 - `push_namespaces` (Set of String) Namespaces in the cluster that get a push credential Secret named `secret_name`: up to 10, and none of them `kube-*` or `argocd`. The Secret can pull from and push to every repository in your registry, including replacing existing tags. Without push namespaces, the cluster can only pull. Changes apply in place: an added namespace gets the Secret, and one you take out loses it and the push credential is replaced, so build jobs in the remaining push namespaces must restart to read the new Secret. Pulls keep working throughout. All of the registry's connections together can list at most 20 push namespaces; the platform checks this when the change is applied.
 - `registry` (String) Registry to connect to. A tenant has one registry, named `registry`: this is the default and the only value accepted.
 - `secret_name` (String) Name of the push credential Secret in each push namespace. Defaults to `kupe-registry-push` and cannot be `kupe-registry-pull`. Changing it replaces the connection: it is deleted and created again, and its pull and push credentials are reissued.
+- `tags` (Map of String) Your tags on this resource. Terraform manages the whole map: tags added elsewhere are removed on the next apply, and removing this attribute clears them. Tags set by an app environment are not shown here.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
 ### Read-Only

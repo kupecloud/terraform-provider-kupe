@@ -2,14 +2,14 @@
 page_title: "kupe_registry Resource - kupe"
 subcategory: ""
 description: |-
-  Manages your tenant's Kupe container registry. A tenant has one registry, always named registry, and images live at registry.kupe.cloud/<tenant>/<repository>:<tag>. The platform creates it when your plan includes one, so import it (ID registry) rather than creating it; creating it when it exists fails with the import command. Clusters pull from the registry through kupe_registry_binding, and CI signs in with a kupe_registry_token.
+  Manages your tenant's Kupe container registry. Updates that only change tags return once accepted, without waiting for readiness. A tenant has one registry, always named registry, and images live at registry.kupe.cloud/<tenant>/<repository>:<tag>. The platform creates it when your plan includes one, so import it (ID registry) rather than creating it; creating it when it exists fails with the import command. Clusters pull from the registry through kupe_registry_binding, and CI signs in with a kupe_registry_token.
   What destroy deletes
   Deleting a registry deletes every image in it. They cannot be restored. deletion_protection, true by default, makes the platform refuse the delete: set it to false and apply before you destroy the registry. Add lifecycle { prevent_destroy = true } to stop Terraform planning the destroy at all.
 ---
 
 # kupe_registry (Resource)
 
-Manages your tenant's Kupe container registry. A tenant has one registry, always named `registry`, and images live at `registry.kupe.cloud/<tenant>/<repository>:<tag>`. The platform creates it when your plan includes one, so import it (ID `registry`) rather than creating it; creating it when it exists fails with the import command. Clusters pull from the registry through `kupe_registry_binding`, and CI signs in with a `kupe_registry_token`.
+Manages your tenant's Kupe container registry. Updates that only change `tags` return once accepted, without waiting for readiness. A tenant has one registry, always named `registry`, and images live at `registry.kupe.cloud/<tenant>/<repository>:<tag>`. The platform creates it when your plan includes one, so import it (ID `registry`) rather than creating it; creating it when it exists fails with the import command. Clusters pull from the registry through `kupe_registry_binding`, and CI signs in with a `kupe_registry_token`.
 
 ### What destroy deletes
 
@@ -77,6 +77,7 @@ The timeouts default to 10 minutes for create, 5 minutes for update and 15 minut
 - `deletion_protection` (Boolean) While `true`, the platform refuses to delete the registry. Set it to `false` and apply before you destroy the registry. Defaults to `true`, for an existing registry too: importing an unprotected registry without this attribute in the configuration plans turning protection on.
 - `name` (String) Registry name. A tenant has one registry, named `registry`: this is the default and the only value accepted.
 - `storage_limit` (String) Most the registry can store, with a binary unit (`Mi`, `Gi` or `Ti`), for example `10Gi`. It cannot be more than your plan allows, and when unset the plan's limit applies. Changes apply in place. Lowering it below what the registry stores is accepted, and pushes are then refused until images are deleted.
+- `tags` (Map of String) Your tags on this resource. Terraform manages the whole map: tags added elsewhere are removed on the next apply, and removing this attribute clears them. Tags set by an app environment are not shown here.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
 ### Read-Only

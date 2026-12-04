@@ -296,35 +296,37 @@ func TestDatabaseDeleteNotice(t *testing.T) {
 	}
 }
 
-// TestProtectionOnlyCoversEveryPatchField guards protectionOnly against the
-// next PATCH field. A patch that sets deletion protection and anything else
-// changes more than protection, so Update must wait for it. A field added to
-// PatchDatabaseRequest that protectionOnly does not check fails here.
-func TestProtectionOnlyCoversEveryPatchField(t *testing.T) {
-	// exempt are the fields a patch that Update does not wait for may set.
-	exempt := map[string]bool{"DeletionProtection": true}
+// TestNoWaitOnlyCoversEveryPatchField pins both metadata exceptions. Every
+// new patch field must be considered before it can skip readiness.
+func TestNoWaitOnlyCoversEveryPatchField(t *testing.T) {
+	exempt := map[string]bool{"DeletionProtection": true, "Tags": true}
 	protected := true
-	if !protectionOnly(client.PatchDatabaseRequest{DeletionProtection: &protected}) {
-		t.Fatal("a patch of deletion protection alone is not protection only")
+	tags := map[string]string{}
+	if noWaitOnly(client.PatchDatabaseRequest{}) {
+		t.Fatal("empty patch is not a metadata update")
 	}
-	typ := reflect.TypeFor[client.PatchDatabaseRequest]()
-	for i := range typ.NumField() {
-		field := typ.Field(i)
-		if exempt[field.Name] {
-			continue
+	bases := []client.PatchDatabaseRequest{{DeletionProtection: &protected}, {Tags: &tags}, {DeletionProtection: &protected, Tags: &tags}}
+	for base, initial := range bases {
+		if !noWaitOnly(initial) {
+			t.Fatalf("metadata patch %d should not wait", base)
 		}
-		t.Run(field.Name, func(t *testing.T) {
-			if field.Type.Kind() != reflect.Pointer {
-				t.Fatalf("PatchDatabaseRequest.%s is a %s, not a pointer: protectionOnly cannot tell whether it is set",
-					field.Name, field.Type)
+		typ := reflect.TypeFor[client.PatchDatabaseRequest]()
+		for i := range typ.NumField() {
+			field := typ.Field(i)
+			if exempt[field.Name] {
+				continue
 			}
-			patch := client.PatchDatabaseRequest{DeletionProtection: &protected}
-			reflect.ValueOf(&patch).Elem().Field(i).Set(reflect.New(field.Type.Elem()))
-			if protectionOnly(patch) {
-				t.Errorf("protectionOnly ignores PatchDatabaseRequest.%s, so a patch that also sets it is not waited "+
-					"for: check it in protectionOnly", field.Name)
-			}
-		})
+			t.Run(fmt.Sprintf("%d/%s", base, field.Name), func(t *testing.T) {
+				if field.Type.Kind() != reflect.Pointer {
+					t.Fatalf("PatchDatabaseRequest.%s must distinguish omission", field.Name)
+				}
+				patch := initial
+				reflect.ValueOf(&patch).Elem().Field(i).Set(reflect.New(field.Type.Elem()))
+				if noWaitOnly(patch) {
+					t.Errorf("noWaitOnly ignores PatchDatabaseRequest.%s", field.Name)
+				}
+			})
+		}
 	}
 }
 

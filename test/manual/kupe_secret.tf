@@ -60,6 +60,7 @@ locals {
 }
 
 resource "kupe_secret" "smoke" {
+  tags = { purpose = "provider-smoke", owner = "platform" }
   name        = "smoke-secret"
   secret_path = "smoke/test-credentials"
 

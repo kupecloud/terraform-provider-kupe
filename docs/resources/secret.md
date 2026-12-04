@@ -2,12 +2,12 @@
 page_title: "kupe_secret Resource - kupe"
 subcategory: ""
 description: |-
-  Manages a Kupe Cloud secret: a Vault path whose values Kupe delivers as Kubernetes Secrets to the cluster namespaces you list. Write values with values_wo and values_wo_version, which need OpenTofu 1.11 or Terraform 1.11.1 or later. The values never reach plan or state, and destroying the secret keeps them in Vault. Create and Update wait until every target has the current values and removed targets are withdrawn; the timeouts default to 2 minutes.
+  Manages a Kupe Cloud secret: a Vault path whose values Kupe delivers as Kubernetes Secrets to the cluster namespaces you list. Updates that only change tags return once accepted, without waiting for readiness. Write values with values_wo and values_wo_version, which need OpenTofu 1.11 or Terraform 1.11.1 or later. The values never reach plan or state, and destroying the secret keeps them in Vault. Create and Update wait until every target has the current values and removed targets are withdrawn; the timeouts default to 2 minutes.
 ---
 
 # kupe_secret (Resource)
 
-Manages a Kupe Cloud secret: a Vault path whose values Kupe delivers as Kubernetes Secrets to the cluster namespaces you list. Write values with `values_wo` and `values_wo_version`, which need OpenTofu 1.11 or Terraform 1.11.1 or later. The values never reach plan or state, and destroying the secret keeps them in Vault. Create and Update wait until every target has the current values and removed targets are withdrawn; the timeouts default to 2 minutes.
+Manages a Kupe Cloud secret: a Vault path whose values Kupe delivers as Kubernetes Secrets to the cluster namespaces you list. Updates that only change `tags` return once accepted, without waiting for readiness. Write values with `values_wo` and `values_wo_version`, which need OpenTofu 1.11 or Terraform 1.11.1 or later. The values never reach plan or state, and destroying the secret keeps them in Vault. Create and Update wait until every target has the current values and removed targets are withdrawn; the timeouts default to 2 minutes.
 
 ## Example usage
 
@@ -92,6 +92,7 @@ The create, update and delete timeouts default to 2 minutes. Set longer ones wit
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
 - `sync` (Attributes List) Cluster namespaces to deliver the values to. Changes apply in place. All targets together can select at most 1,024 keys. (see [below for nested schema](#nestedatt--sync))
+- `tags` (Map of String) Your tags on this resource. Terraform manages the whole map: tags added elsewhere are removed on the next apply, and removing this attribute clears them. Tags set by an app environment are not shown here.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `values_wo` (Map of String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Complete set of values to store, replacing what is there. Write-only and sensitive, so never stored in plan or state. Set it with `values_wo_version` and change that number for each write. Removing both keeps the stored values.
 - `values_wo_version` (Number) Positive number that controls when `values_wo` is sent. Change it to replace the stored values. While it stays the same, nothing is sent, even if `values_wo` changes.

@@ -10,6 +10,7 @@
 # deletion_protection is off so `tofu destroy` cleans up.
 
 resource "kupe_database" "smoke" {
+  tags = { purpose = "provider-smoke", owner = "platform" }
   name                = "smoke-db"
   deletion_protection = false
 

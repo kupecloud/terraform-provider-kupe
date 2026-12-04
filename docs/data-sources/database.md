@@ -44,6 +44,7 @@ output "orders_db_running_version" {
 - `recovery_window` (Attributes) The restore window: the oldest and newest points you can restore the database to. Null until the backups report them. (see [below for nested schema](#nestedatt--recovery_window))
 - `resources` (Attributes) Resources of each instance. (see [below for nested schema](#nestedatt--resources))
 - `source` (Attributes) What the database was restored from. Null for a database that was not restored. (see [below for nested schema](#nestedatt--source))
+- `tags` (Map of String) Tags on this resource. Tags set by an app environment are not shown here.
 - `version` (String) Engine major version you asked for, for example `18`.
 
 <a id="nestedatt--backup"></a>

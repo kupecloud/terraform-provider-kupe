@@ -21,15 +21,16 @@ import (
 // mockKupeAPI is a stateful mock API server for acceptance tests.
 // It stores resources in memory and supports CRUD operations.
 type mockKupeAPI struct {
-	server    *httptest.Server
-	mu        sync.Mutex
-	clusters  map[string]map[string]any
-	secrets   map[string]map[string]any
-	members   []map[string]any
-	apiKeys   map[string]map[string]any
-	tenant    map[string]any
-	plans     map[string]map[string]any
-	rvCounter int
+	server      *httptest.Server
+	mu          sync.Mutex
+	clusters    map[string]map[string]any
+	secrets     map[string]map[string]any
+	members     []map[string]any
+	apiKeys     map[string]map[string]any
+	tenant      map[string]any
+	plans       map[string]map[string]any
+	rvCounter   int
+	tagRequests []mockRequest
 	// Alertmanager state. Receivers keyed by name; routes is the ordered
 	// child route list; global is a single map. The mock does not run the
 	// kupe-api validator — tests that need validation should run against
@@ -244,6 +245,37 @@ func (m *mockKupeAPI) handler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 
+	// Tags require a conditional whole-map write on every taggable route.
+	if r.Method == http.MethodPatch {
+		data, err := io.ReadAll(r.Body)
+		if err != nil {
+			panic(err)
+		}
+		r.Body = io.NopCloser(bytes.NewReader(data))
+		var body map[string]any
+		if json.Unmarshal(data, &body) == nil {
+			if _, tagged := body["tags"]; tagged {
+				if r.Header.Get("If-Match") == "" {
+					mockError(w, http.StatusPreconditionRequired, "", "If-Match is required for tags")
+					return
+				}
+				m.tagRequests = append(m.tagRequests, mockRequest{method: r.Method, ifMatch: r.Header.Get("If-Match"), body: body})
+			}
+		}
+	}
+	// Old fixture objects have no explicit tags.
+	for _, store := range []map[string]map[string]any{m.clusters, m.databases, m.databaseBindings, m.secrets, m.registries, m.registryBindings, m.apps} {
+		for _, obj := range store {
+			if obj["tags"] == nil {
+				obj["tags"] = map[string]any{}
+			}
+		}
+	}
+	for _, env := range m.appEnvironments {
+		if env.Tags == nil {
+			env.Tags = map[string]string{}
+		}
+	}
 	// Route matching
 	switch {
 	case r.URL.Path == mockAppImagePath:
@@ -295,7 +327,7 @@ func (m *mockKupeAPI) handler(w http.ResponseWriter, r *http.Request) {
 		// Mirror kupe-api ≥ v1.5.2: displayName in the request is ignored and
 		// the response echoes the cluster NAME. A provider that maps this back
 		// into state would produce "inconsistent result after apply".
-		cluster := map[string]any{
+		cluster := map[string]any{"tags": mockTags(body),
 			"name": name, "displayName": name,
 			"type": body["type"], "version": strOrEmpty(body["version"]),
 			"resources":        body["resources"],
@@ -355,13 +387,18 @@ func (m *mockKupeAPI) handler(w http.ResponseWriter, r *http.Request) {
 		}
 		var body map[string]any
 		mustDecodeJSON(r, &body)
+		if v, ok := body["tags"]; ok {
+			c["tags"] = v
+		}
 		if v, ok := body["version"]; ok {
 			c["version"] = v
 		}
 		if v, ok := body["resources"]; ok {
 			c["resources"] = v
 		}
-		c["generation"] = c["generation"].(int) + 1
+		if _, tagged := body["tags"]; !tagged || len(body) > 1 {
+			c["generation"] = c["generation"].(int) + 1
+		}
 		rv := m.nextRV()
 		c["resourceVersion"] = rv
 		if m.clusterStatusesOnPatch != nil {
@@ -703,7 +740,7 @@ func testAccProtoV6ProviderFactories() map[string]func() (tfprotov6.ProviderServ
 const mockDatabasesPath = "/api/v1/tenants/acme/databases"
 
 // mockDatabasePatchFields are the only fields kupe-api's PATCH accepts.
-var mockDatabasePatchFields = map[string]bool{
+var mockDatabasePatchFields = map[string]bool{"tags": true,
 	"version": true, "resources": true, "highAvailability": true, "deletionProtection": true, "backup": true, "postgres": true,
 }
 
@@ -932,7 +969,7 @@ func (m *mockKupeAPI) createDatabase(w http.ResponseWriter, r *http.Request) {
 		backup["retention"] = float64(mockBackupRetentionDefault)
 	}
 	rv := m.nextRV()
-	db := map[string]any{
+	db := map[string]any{"tags": mockTags(body),
 		"name": name, "engine": engine, "version": version,
 		"resources":          body["resources"],
 		"highAvailability":   body["highAvailability"] == true,
@@ -1110,7 +1147,12 @@ func (m *mockKupeAPI) patchDatabase(w http.ResponseWriter, r *http.Request, name
 		}
 		db["postgres"] = stored
 	}
-	db["generation"] = db["generation"].(int) + 1
+	if v, ok := body["tags"]; ok {
+		db["tags"] = v
+	}
+	if _, tagged := body["tags"]; !tagged || len(body) > 1 {
+		db["generation"] = db["generation"].(int) + 1
+	}
 	rv := m.nextRV()
 	db["resourceVersion"] = rv
 	if m.databaseStatusesOnPatch != nil {
@@ -1152,7 +1194,7 @@ func (m *mockKupeAPI) deleteDatabase(w http.ResponseWriter, name string) {
 
 // mockBindingCreateFields are the fields kupe-api accepts when a binding is
 // created; it refuses any other field, the old `namespace` included.
-var mockBindingCreateFields = map[string]bool{"name": true, "cluster": true, "namespaces": true, "role": true, "secretName": true, "logicalDatabase": true, "roleName": true, "credentials": true}
+var mockBindingCreateFields = map[string]bool{"tags": true, "name": true, "cluster": true, "namespaces": true, "role": true, "secretName": true, "logicalDatabase": true, "roleName": true, "credentials": true}
 
 func (m *mockKupeAPI) createDatabaseBinding(w http.ResponseWriter, r *http.Request, database string) {
 	if _, ok := m.databases[database]; !ok {
@@ -1214,7 +1256,7 @@ func (m *mockKupeAPI) createDatabaseBinding(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	rv := m.nextRV()
-	binding := map[string]any{
+	binding := map[string]any{"tags": mockTags(body),
 		"name": name, "database": database, "logicalDatabase": mockRequestedLogical(m.databases[database], body),
 		"cluster": body["cluster"], "namespaces": namespaces, "role": body["role"],
 		"roleName": body["roleName"], "credentials": body["credentials"], "generation": 1,
@@ -1379,7 +1421,7 @@ func (m *mockKupeAPI) patchDatabaseBinding(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	for key := range body {
-		if key != "namespaces" && key != "credentials" {
+		if key != "namespaces" && key != "credentials" && key != "tags" {
 			mockError(w, http.StatusBadRequest, "", fmt.Sprintf("invalid request body: json: unknown field %q", key))
 			return
 		}
@@ -1395,8 +1437,13 @@ func (m *mockKupeAPI) patchDatabaseBinding(w http.ResponseWriter, r *http.Reques
 	if value, present := body["credentials"]; present {
 		binding["credentials"] = value
 	}
+	if v, ok := body["tags"]; ok {
+		binding["tags"] = v
+	}
 	generation, _ := binding["generation"].(int)
-	binding["generation"] = generation + 1
+	if _, tagged := body["tags"]; !tagged || len(body) > 1 {
+		binding["generation"] = generation + 1
+	}
 	binding["lag"] = m.databaseBindingLagOnPatch
 	rv := m.nextRV()
 	binding["resourceVersion"] = rv

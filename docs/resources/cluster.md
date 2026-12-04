@@ -3,7 +3,7 @@
 page_title: "kupe_cluster Resource - kupe"
 subcategory: ""
 description: |-
-  Manages a Kupe cluster. Create and Update wait until the cluster is Running with the change applied. They fail straight away if the cluster is being deleted (Terminating), and after 2 minutes if it stays Degraded once the platform has picked up the change; a cluster that was already Degraded gets the chance to recover with the change. If the timeout runs out first, the apply fails while the platform carries on in the background, and a cluster that timed out on Create stays in state, marked tainted. Delete waits until the cluster is gone. The timeouts default to 15 minutes for create and update and 10 minutes for delete; set longer ones with timeouts, for example timeouts = { create = "30m" }.
+  Manages a Kupe cluster. Updates that only change tags return once accepted, without waiting for readiness. Create and Update wait until the cluster is Running with the change applied. They fail straight away if the cluster is being deleted (Terminating), and after 2 minutes if it stays Degraded once the platform has picked up the change; a cluster that was already Degraded gets the chance to recover with the change. If the timeout runs out first, the apply fails while the platform carries on in the background, and a cluster that timed out on Create stays in state, marked tainted. Delete waits until the cluster is gone. The timeouts default to 15 minutes for create and update and 10 minutes for delete; set longer ones with timeouts, for example timeouts = { create = "30m" }.
   What destroy deletes
   Destroying the cluster, or removing it from the configuration, cannot be undone. The platform:
   deletes every workload in the cluster, with its storage;removes the cluster's public DNS endpoint.
@@ -12,7 +12,7 @@ description: |-
 
 # kupe_cluster (Resource)
 
-Manages a Kupe cluster. Create and Update wait until the cluster is `Running` with the change applied. They fail straight away if the cluster is being deleted (`Terminating`), and after 2 minutes if it stays `Degraded` once the platform has picked up the change; a cluster that was already `Degraded` gets the chance to recover with the change. If the timeout runs out first, the apply fails while the platform carries on in the background, and a cluster that timed out on Create stays in state, marked tainted. Delete waits until the cluster is gone. The timeouts default to 15 minutes for create and update and 10 minutes for delete; set longer ones with `timeouts`, for example `timeouts = { create = "30m" }`.
+Manages a Kupe cluster. Updates that only change `tags` return once accepted, without waiting for readiness. Create and Update wait until the cluster is `Running` with the change applied. They fail straight away if the cluster is being deleted (`Terminating`), and after 2 minutes if it stays `Degraded` once the platform has picked up the change; a cluster that was already `Degraded` gets the chance to recover with the change. If the timeout runs out first, the apply fails while the platform carries on in the background, and a cluster that timed out on Create stays in state, marked tainted. Delete waits until the cluster is gone. The timeouts default to 15 minutes for create and update and 10 minutes for delete; set longer ones with `timeouts`, for example `timeouts = { create = "30m" }`.
 
 ### What destroy deletes
 
@@ -82,6 +82,7 @@ output "prod_eu1_ha_ready" {
 
 **Set at creation only.** Changing it on an existing cluster makes Terraform **replace** the cluster (destroy, then create), because the platform refuses to turn HA on or off in place (`HA_ENABLE_ON_EXISTING_UNSUPPORTED`, `HA_DISABLE_UNSUPPORTED`). To move to HA, create a new HA cluster, redeploy your workloads to it, move the traffic across, then destroy the old one.
 - `resources` (Attributes) CPU, memory and storage limits for the cluster. An update sends only the fields you set here, and the platform keeps the current value of any field you leave out, so write each field you want to change. Removing the whole `resources` block sends an empty `resources` object, which asks the platform to clear the limits. (see [below for nested schema](#nestedatt--resources))
+- `tags` (Map of String) Your tags on this resource. Terraform manages the whole map: tags added elsewhere are removed on the next apply, and removing this attribute clears them. Tags set by an app environment are not shown here.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `type` (String, Deprecated) **Deprecated.** Cluster type. Only `shared` is supported, and it is the default; the platform refuses `dedicated` with the error code `CLUSTER_DEDICATED_UNSUPPORTED`. Remove it from your configuration. The attribute stays in the schema so that existing state still loads.
 - `version` (String) Kubernetes version, for example `1.35`.

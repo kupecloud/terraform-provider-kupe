@@ -7,6 +7,7 @@
 #   - destroy: kubectl get managedcluster -n tenant-kupe-test returns empty
 
 resource "kupe_cluster" "smoke" {
+  tags = { purpose = "provider-smoke", owner = "platform" }
   name    = "smoke-cluster"
   type    = "shared"
   version = "1.35"

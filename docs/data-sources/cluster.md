@@ -38,5 +38,6 @@ data "kupe_cluster" "prod" {
 - `ha_replicas_ready` (Number) Number of HA control-plane (API server) replicas that are `Ready`.
 - `high_availability` (Boolean) Whether the cluster is set up for HA, with a 3-replica control plane. This is the requested setting; `ha_configured` says whether HA is working.
 - `phase` (String) Current cluster phase, for example `Pending`, `Provisioning`, `Running`, `Upgrading`, `Degraded` or `Terminating`.
+- `tags` (Map of String) Tags on this resource. Tags set by an app environment are not shown here.
 - `type` (String) Cluster type. Only `shared` is supported; the platform refuses `dedicated` with `CLUSTER_DEDICATED_UNSUPPORTED`.
 - `version` (String) Kubernetes version the cluster runs.

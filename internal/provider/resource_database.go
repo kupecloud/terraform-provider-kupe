@@ -161,6 +161,7 @@ type DatabaseResource struct {
 // databaseModel holds the attributes the kupe_database resource and data
 // source share.
 type databaseModel struct {
+	Tags               types.Map       `tfsdk:"tags"`
 	Postgres           types.Object    `tfsdk:"postgres"`
 	Name               types.String    `tfsdk:"name"`
 	Engine             types.String    `tfsdk:"engine"`
@@ -291,7 +292,7 @@ func (r *DatabaseResource) Metadata(_ context.Context, req resource.MetadataRequ
 
 func (r *DatabaseResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a Kupe PostgreSQL database. Create and Update wait for the database to " +
+		Description: "Manages a Kupe PostgreSQL database. Updates that only change `tags` return once accepted, without waiting for readiness. Create and Update wait for the database to " +
 			"reach phase=Running with the change in effect on every instance. They fail at once if the database " +
 			"is being deleted (Terminating), and after 5 minutes if it stays Degraded once the platform has " +
 			"picked up the change. If the timeout fires first, the apply fails; the platform carries on in the " +
@@ -308,6 +309,7 @@ func (r *DatabaseResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 			"refuse the delete: set it to `false` and apply before destroying. Add `lifecycle { prevent_destroy = true }` " +
 			"to stop Terraform from planning the destroy at all.",
 		Attributes: map[string]schema.Attribute{
+			"tags":     tagsAttribute(),
 			"postgres": databasePostgresSchema(),
 			"name": schema.StringAttribute{
 				Description: "Database name (immutable after creation). A lowercase DNS label starting with a letter, " +
@@ -505,7 +507,7 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 	deletionProtection := plan.DeletionProtection.ValueBool()
-	db, etag, err := r.client.CreateDatabase(ctx, client.CreateDatabaseRequest{
+	db, etag, err := r.client.CreateDatabase(ctx, client.CreateDatabaseRequest{Tags: tagsToAPI(plan.Tags),
 		Postgres:           postgresChanges(plan.Postgres, types.ObjectNull(databasePostgresAttrTypes)),
 		Name:               plan.Name.ValueString(),
 		Engine:             plan.Engine.ValueString(),
@@ -543,16 +545,13 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 			return r.client.UpdateDatabase(ctx, name, etag, patch)
 		}
 	}
-	r.update(ctx, &plan, &state, state.ETag.ValueString(), send, !protectionOnly(patch), &resp.State, &resp.Diagnostics)
+	r.update(ctx, &plan, &state, state.ETag.ValueString(), send, !noWaitOnly(patch), &resp.State, &resp.Diagnostics)
 }
 
-// protectionOnly reports whether patch changes deletion protection and
-// nothing else. kupe-api and the platform read deletion protection from the
-// spec when a delete arrives, so it is in effect as soon as the PATCH is
-// accepted: Update does not wait for it. Every other PatchDatabaseRequest
-// field must be checked here (TestProtectionOnlyCoversEveryPatchField).
-func protectionOnly(patch client.PatchDatabaseRequest) bool {
-	return patch.DeletionProtection != nil &&
+// noWaitOnly reports changes effective as soon as PATCH is accepted. Every
+// other field must be checked here (TestNoWaitOnlyCoversEveryPatchField).
+func noWaitOnly(patch client.PatchDatabaseRequest) bool {
+	return (patch.DeletionProtection != nil || patch.Tags != nil) &&
 		patch.Version == nil && patch.Resources == nil && patch.HighAvailability == nil && patch.Backup == nil && patch.Postgres == nil
 }
 
@@ -593,7 +592,8 @@ func databasePatch(plan, state *DatabaseResourceModel) (client.PatchDatabaseRequ
 		patch.Postgres = p
 		hasChanges = true
 	}
-	return patch, hasChanges
+	patch.Tags = tagsPatch(plan.Tags, state.Tags)
+	return patch, hasChanges || patch.Tags != nil
 }
 
 // backupOnCreate is the backup settings a new database is created with: the
@@ -679,6 +679,9 @@ func isSet(v attr.Value) bool {
 // change whose current value differs from prior.
 func settingsChanged(prior *databaseModel, current databaseModel) []string {
 	var changed []string
+	if tagsChanged(prior.Tags, tagsToAPI(current.Tags)) {
+		changed = append(changed, "tags")
+	}
 	if !current.Version.Equal(prior.Version) {
 		changed = append(changed, "version")
 	}
@@ -750,6 +753,7 @@ func databaseModelFromAPI(db *client.Database) databaseModel {
 		status = &client.DatabaseStatus{}
 	}
 	return databaseModel{
+		Tags:               tagsFromAPI(db.Tags),
 		Postgres:           postgresFromAPI(db.Postgres),
 		Name:               types.StringValue(db.Name),
 		Engine:             types.StringValue(db.Engine),

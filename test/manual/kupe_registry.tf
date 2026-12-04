@@ -22,6 +22,7 @@ variable "registry_deletion_protection" {
 }
 
 resource "kupe_registry" "smoke" {
+  tags = { purpose = "provider-smoke", owner = "platform" }
   storage_limit       = "1Gi"
   deletion_protection = var.registry_deletion_protection
 }

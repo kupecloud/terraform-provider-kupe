@@ -127,7 +127,7 @@ func (r *AppEnvironmentResource) Create(ctx context.Context, req resource.Create
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	protected := plan.DeletionProtection.ValueBool()
-	env, etag, err := r.client.CreateAppEnvironment(ctx, plan.App.ValueString(), client.CreateAppEnvironmentRequest{Environment: plan.Name.ValueString(), Cluster: plan.Cluster.ValueString(), Runtime: runtime, Secrets: secrets, Databases: databases, Domains: domains, DeletionProtection: &protected})
+	env, etag, err := r.client.CreateAppEnvironment(ctx, plan.App.ValueString(), client.CreateAppEnvironmentRequest{Tags: tagsToAPI(plan.Tags), Environment: plan.Name.ValueString(), Cluster: plan.Cluster.ValueString(), Runtime: runtime, Secrets: secrets, Databases: databases, Domains: domains, DeletionProtection: &protected})
 	if err != nil {
 		resp.Diagnostics.AddError("failed to create app environment", apiErrorDetail(err))
 		return
@@ -184,7 +184,7 @@ func (r *AppEnvironmentResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 	if fields := appEnvironmentSettingsChanged(&prior, baseline); len(fields) > 0 {
-		resp.Diagnostics.AddError("environment changed outside this apply", "The environment's settings changed since the plan. Run plan again before applying.")
+		resp.Diagnostics.AddError("environment changed outside this apply", fmt.Sprintf("The environment's settings changed since the plan (%s now differs from state). Run plan again before applying.", strings.Join(fields, ", ")))
 		return
 	}
 	if resp.Private != nil {
@@ -255,6 +255,9 @@ func (r *AppEnvironmentResource) Update(ctx context.Context, req resource.Update
 		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 		return
 	}
+	if !retry && patch.Tags != nil && patch.Runtime == nil && patch.Secrets == nil && patch.Databases == nil && patch.Domains == nil && patch.DeletionProtection == nil {
+		return
+	}
 	r.waitAppEnvironment(ctx, timeout, "update", accepted, &plan, deploying, &resp.State, &resp.Diagnostics)
 }
 
@@ -293,7 +296,7 @@ func appEnvironmentSettingsChanged(prior *AppEnvironmentResourceModel, current *
 		name  string
 		equal bool
 	}{
-		{"app", prior.App.Equal(mapped.App)}, {"name", prior.Name.Equal(mapped.Name)}, {"cluster", prior.Cluster.Equal(mapped.Cluster)},
+		{"tags", !tagsChanged(prior.Tags, current.Tags)}, {"app", prior.App.Equal(mapped.App)}, {"name", prior.Name.Equal(mapped.Name)}, {"cluster", prior.Cluster.Equal(mapped.Cluster)},
 		{"runtime", prior.Runtime.Equal(mapped.Runtime)}, {"secrets", prior.Secrets.Equal(mapped.Secrets)}, {"databases", prior.Databases.Equal(mapped.Databases)}, {"domains", prior.Domains.Equal(mapped.Domains)},
 		{"deletion_protection", prior.DeletionProtection.Equal(mapped.DeletionProtection)}, {"deployment_revision", prior.DeploymentRevision.Equal(mapped.DeploymentRevision)},
 	} {
@@ -320,6 +323,7 @@ func (r *AppEnvironmentResource) waitAppEnvironment(ctx context.Context, timeout
 		last = current
 		// Status observations never silently adopt another writer's config.
 		mapAppEnvironmentToState(current, etag, m)
+		m.Tags = acceptedModel.Tags
 		m.App, m.Name, m.Cluster = acceptedModel.App, acceptedModel.Name, acceptedModel.Cluster
 		m.Runtime, m.Secrets, m.Databases, m.Domains = acceptedModel.Runtime, acceptedModel.Secrets, acceptedModel.Databases, acceptedModel.Domains
 		m.DeletionProtection, m.DeploymentRevision = acceptedModel.DeletionProtection, acceptedModel.DeploymentRevision

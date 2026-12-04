@@ -2,12 +2,12 @@
 page_title: "kupe_app Resource - kupe"
 subcategory: ""
 description: |-
-  Manages a Kupe app: its name and deletion protection. Each place the app runs is a kupe_app_environment. Create and update wait until the platform has applied the app's settings, without waiting for its environments. To destroy the app, turn deletion protection off and apply, then destroy its environments before the app. No cluster is deleted.
+  Manages a Kupe app: its name and deletion protection. Updates that only change tags return once accepted, without waiting for readiness. Each place the app runs is a kupe_app_environment. Create and update wait until the platform has applied the app's settings, without waiting for its environments. To destroy the app, turn deletion protection off and apply, then destroy its environments before the app. No cluster is deleted.
 ---
 
 # kupe_app (Resource)
 
-Manages a Kupe app: its name and deletion protection. Each place the app runs is a `kupe_app_environment`. Create and update wait until the platform has applied the app's settings, without waiting for its environments. To destroy the app, turn deletion protection off and apply, then destroy its environments before the app. No cluster is deleted.
+Manages a Kupe app: its name and deletion protection. Updates that only change `tags` return once accepted, without waiting for readiness. Each place the app runs is a `kupe_app_environment`. Create and update wait until the platform has applied the app's settings, without waiting for its environments. To destroy the app, turn deletion protection off and apply, then destroy its environments before the app. No cluster is deleted.
 
 ## Example usage
 
@@ -37,6 +37,7 @@ Deletion protection is on by default for both resources. Set `deletion_protectio
 ### Optional
 
 - `deletion_protection` (Boolean) Protects the app from deletion. Defaults to `true`. Set it to `false` and apply before you destroy the app.
+- `tags` (Map of String) Your tags on this resource. Terraform manages the whole map: tags added elsewhere are removed on the next apply, and removing this attribute clears them. Tags set by an app environment are not shown here.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
 ### Read-Only

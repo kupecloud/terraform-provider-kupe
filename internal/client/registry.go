@@ -10,7 +10,8 @@ import (
 // Registry is the tenant's container registry in the API response. A tenant
 // has one, always named "registry".
 type Registry struct {
-	Name string `json:"name"`
+	Tags map[string]string `json:"tags"`
+	Name string            `json:"name"`
 	// StorageLimit is the tenant's own cap below the plan's ("10Gi"); empty
 	// means the plan's cap.
 	StorageLimit       string          `json:"storageLimit"`
@@ -41,8 +42,9 @@ type RegistryStatus struct {
 
 // CreateRegistryRequest is the body for creating the registry.
 type CreateRegistryRequest struct {
-	Name         string `json:"name,omitempty"`
-	StorageLimit string `json:"storageLimit,omitempty"`
+	Tags         map[string]string `json:"tags,omitempty"`
+	Name         string            `json:"name,omitempty"`
+	StorageLimit string            `json:"storageLimit,omitempty"`
 	// DeletionProtection is a pointer because the API defaults an omitted
 	// value to true; an explicit false must reach the wire.
 	DeletionProtection *bool `json:"deletionProtection,omitempty"`
@@ -52,14 +54,16 @@ type CreateRegistryRequest struct {
 // are left unchanged. A StorageLimit of "" removes the tenant's limit, so
 // the plan's cap applies.
 type PatchRegistryRequest struct {
-	StorageLimit       *string `json:"storageLimit,omitempty"`
-	DeletionProtection *bool   `json:"deletionProtection,omitempty"`
+	Tags               *map[string]string `json:"tags,omitempty"`
+	StorageLimit       *string            `json:"storageLimit,omitempty"`
+	DeletionProtection *bool              `json:"deletionProtection,omitempty"`
 }
 
 // RegistryBinding is a cluster connection: every pod of the cluster can
 // pull from the registry, and each push namespace holds a push credential
 // Secret. Credentials are never returned.
 type RegistryBinding struct {
+	Tags map[string]string `json:"tags"`
 	// Name is the cluster's name.
 	Name     string `json:"name"`
 	Registry string `json:"registry"`
@@ -100,18 +104,20 @@ type RegistryBindingNamespaceStatus struct {
 // CreateRegistryBindingRequest is the body for connecting a cluster. The
 // registry comes from the request path.
 type CreateRegistryBindingRequest struct {
-	Cluster        string   `json:"cluster"`
-	Name           string   `json:"name,omitempty"`
-	PushNamespaces []string `json:"pushNamespaces,omitempty"`
-	SecretName     string   `json:"secretName,omitempty"`
+	Tags           map[string]string `json:"tags,omitempty"`
+	Cluster        string            `json:"cluster"`
+	Name           string            `json:"name,omitempty"`
+	PushNamespaces []string          `json:"pushNamespaces,omitempty"`
+	SecretName     string            `json:"secretName,omitempty"`
 }
 
 // PatchRegistryBindingRequest replaces a cluster connection's push
-// namespaces, the only field the API can change. PushNamespaces is the
+// namespaces and/or tags. PushNamespaces is the
 // complete new list; UpdateRegistryBinding sends an empty list as [], which
 // removes every push namespace.
 type PatchRegistryBindingRequest struct {
-	PushNamespaces []string `json:"pushNamespaces"`
+	Tags           *map[string]string `json:"tags,omitempty"`
+	PushNamespaces *[]string          `json:"pushNamespaces,omitempty"`
 }
 
 // RegistryToken is an access token as GET returns it: never its secret.
@@ -282,10 +288,12 @@ func (c *Client) CreateRegistryBinding(ctx context.Context, registry string, req
 }
 
 // UpdateRegistryBinding replaces a cluster connection's push namespaces with
-// optimistic locking. A nil list is sent as [] (the API refuses null).
+// optimistic locking. A nil pointer omits the list; a pointer to a nil or
+// empty list sends [] to clear it (the API refuses null).
 func (c *Client) UpdateRegistryBinding(ctx context.Context, registry, name, etag string, req PatchRegistryBindingRequest) (*RegistryBinding, string, error) {
-	if req.PushNamespaces == nil {
-		req.PushNamespaces = []string{}
+	if req.PushNamespaces != nil && *req.PushNamespaces == nil {
+		empty := []string{}
+		req.PushNamespaces = &empty
 	}
 	var binding RegistryBinding
 	newETag, err := c.registryRequest(ctx, http.MethodPatch, c.tenantPath("registries", registry, "bindings", name), etag, req, &binding)

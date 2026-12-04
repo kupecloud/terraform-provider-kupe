@@ -8,13 +8,14 @@ import (
 
 // App is the tenant's app identity. Environments have independent lifecycles.
 type App struct {
-	Name               string     `json:"name"`
-	UID                string     `json:"uid"`
-	Generation         int64      `json:"generation"`
-	ResourceVersion    string     `json:"resourceVersion"`
-	CreatedAt          string     `json:"createdAt"`
-	DeletionProtection bool       `json:"deletionProtection"`
-	Status             *AppStatus `json:"status,omitempty"`
+	Tags               map[string]string `json:"tags"`
+	Name               string            `json:"name"`
+	UID                string            `json:"uid"`
+	Generation         int64             `json:"generation"`
+	ResourceVersion    string            `json:"resourceVersion"`
+	CreatedAt          string            `json:"createdAt"`
+	DeletionProtection bool              `json:"deletionProtection"`
+	Status             *AppStatus        `json:"status,omitempty"`
 }
 
 type AppStatus struct {
@@ -31,16 +32,19 @@ type AppEnvironmentSummary struct {
 }
 
 type CreateAppRequest struct {
-	Name               string `json:"name"`
-	DeletionProtection *bool  `json:"deletionProtection,omitempty"`
+	Tags               map[string]string `json:"tags,omitempty"`
+	Name               string            `json:"name"`
+	DeletionProtection *bool             `json:"deletionProtection,omitempty"`
 }
 
 type PatchAppRequest struct {
-	DeletionProtection *bool `json:"deletionProtection,omitempty"`
+	Tags               *map[string]string `json:"tags,omitempty"`
+	DeletionProtection *bool              `json:"deletionProtection,omitempty"`
 }
 
 // AppEnvironment is the flat public environment response, never a CRD.
 type AppEnvironment struct {
+	Tags               map[string]string     `json:"tags"`
 	Name               string                `json:"name"`
 	UID                string                `json:"uid"`
 	App                string                `json:"app"`
@@ -178,24 +182,26 @@ type AppEnvironmentStatus struct {
 }
 
 type CreateAppEnvironmentRequest struct {
-	Environment        string        `json:"environment"`
-	Cluster            string        `json:"cluster"`
-	DeletionProtection *bool         `json:"deletionProtection,omitempty"`
-	Runtime            *AppRuntime   `json:"runtime"`
-	Secrets            []AppSecret   `json:"secrets"`
-	Databases          []AppDatabase `json:"databases,omitempty"`
-	Domains            []string      `json:"domains"`
+	Tags               map[string]string `json:"tags,omitempty"`
+	Environment        string            `json:"environment"`
+	Cluster            string            `json:"cluster"`
+	DeletionProtection *bool             `json:"deletionProtection,omitempty"`
+	Runtime            *AppRuntime       `json:"runtime"`
+	Secrets            []AppSecret       `json:"secrets"`
+	Databases          []AppDatabase     `json:"databases,omitempty"`
+	Domains            []string          `json:"domains"`
 }
 
 // PatchAppEnvironmentRequest replaces each list with the complete plan.
 // DeploymentRevision is deliberately absent: only the retry route changes it.
 // Pointers distinguish omitted lists from an explicit empty replacement.
 type PatchAppEnvironmentRequest struct {
-	Runtime            *AppRuntime    `json:"runtime,omitempty"`
-	Secrets            *[]AppSecret   `json:"secrets,omitempty"`
-	Databases          *[]AppDatabase `json:"databases,omitempty"`
-	Domains            *[]string      `json:"domains,omitempty"`
-	DeletionProtection *bool          `json:"deletionProtection,omitempty"`
+	Tags               *map[string]string `json:"tags,omitempty"`
+	Runtime            *AppRuntime        `json:"runtime,omitempty"`
+	Secrets            *[]AppSecret       `json:"secrets,omitempty"`
+	Databases          *[]AppDatabase     `json:"databases,omitempty"`
+	Domains            *[]string          `json:"domains,omitempty"`
+	DeletionProtection *bool              `json:"deletionProtection,omitempty"`
 }
 
 type AppRetryResponse struct {

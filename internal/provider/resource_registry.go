@@ -60,6 +60,7 @@ type RegistryResource struct {
 // registryModel holds the attributes the kupe_registry resource and data
 // source share.
 type registryModel struct {
+	Tags               types.Map    `tfsdk:"tags"`
 	Name               types.String `tfsdk:"name"`
 	StorageLimit       types.String `tfsdk:"storage_limit"`
 	DeletionProtection types.Bool   `tfsdk:"deletion_protection"`
@@ -126,6 +127,9 @@ var registryKind = serviceKind[RegistryResourceModel, client.Registry]{
 	settingsChanged: func(prior *RegistryResourceModel, current *client.Registry) []string {
 		now := registryModelFromAPI(current)
 		var changed []string
+		if tagsChanged(prior.Tags, current.Tags) {
+			changed = append(changed, "tags")
+		}
 		if !now.StorageLimit.Equal(prior.StorageLimit) {
 			changed = append(changed, "storage_limit")
 		}
@@ -157,7 +161,7 @@ func (r *RegistryResource) Metadata(_ context.Context, req resource.MetadataRequ
 
 func (r *RegistryResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages your tenant's Kupe container registry. A tenant has one registry, always named " +
+		Description: "Manages your tenant's Kupe container registry. Updates that only change `tags` return once accepted, without waiting for readiness. A tenant has one registry, always named " +
 			"`registry`, and images live at `registry.kupe.cloud/<tenant>/<repository>:<tag>`. The platform " +
 			"creates it when your plan includes one, so import it (ID `registry`) rather than creating it; " +
 			"creating it when it exists fails with the import command. Clusters pull from the registry " +
@@ -167,6 +171,7 @@ func (r *RegistryResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 			"delete: set it to `false` and apply before you destroy the registry. Add " +
 			"`lifecycle { prevent_destroy = true }` to stop Terraform planning the destroy at all.",
 		Attributes: map[string]schema.Attribute{
+			"tags": tagsAttribute(),
 			"name": schema.StringAttribute{
 				Description: "Registry name. A tenant has one registry, named `registry`: this is the default and " +
 					"the only value accepted.",
@@ -236,7 +241,7 @@ func (r *RegistryResource) Create(ctx context.Context, req resource.CreateReques
 	}
 
 	deletionProtection := plan.DeletionProtection.ValueBool()
-	reg, etag, err := r.client.CreateRegistry(ctx, client.CreateRegistryRequest{
+	reg, etag, err := r.client.CreateRegistry(ctx, client.CreateRegistryRequest{Tags: tagsToAPI(plan.Tags),
 		Name:               plan.Name.ValueString(),
 		StorageLimit:       plan.StorageLimit.ValueString(),
 		DeletionProtection: &deletionProtection,
@@ -266,8 +271,8 @@ func (r *RegistryResource) Update(ctx context.Context, req resource.UpdateReques
 	}
 	// Deletion protection is read from the spec when a delete arrives, so it
 	// is in effect as soon as the PATCH is accepted: not waited for.
-	protectionOnly := patch.DeletionProtection != nil && patch.StorageLimit == nil
-	r.update(ctx, &plan, &state, state.ETag.ValueString(), send, !protectionOnly, &resp.State, &resp.Diagnostics)
+	noWaitOnly := (patch.DeletionProtection != nil || patch.Tags != nil) && patch.StorageLimit == nil
+	r.update(ctx, &plan, &state, state.ETag.ValueString(), send, !noWaitOnly, &resp.State, &resp.Diagnostics)
 }
 
 // ImportState accepts "registry", the registry's one name.
@@ -296,7 +301,8 @@ func registryPatch(plan, state *RegistryResourceModel) (client.PatchRegistryRequ
 		patch.DeletionProtection = &protected
 		hasChanges = true
 	}
-	return patch, hasChanges
+	patch.Tags = tagsPatch(plan.Tags, state.Tags)
+	return patch, hasChanges || patch.Tags != nil
 }
 
 // registryConverged reports whether the registry is Running with its latest
@@ -321,6 +327,7 @@ func mapRegistryToState(reg *client.Registry, etag string, state *RegistryResour
 
 func registryModelFromAPI(reg *client.Registry) registryModel {
 	m := registryModel{
+		Tags:               tagsFromAPI(reg.Tags),
 		Name:               types.StringValue(reg.Name),
 		StorageLimit:       stringOrNull(reg.StorageLimit),
 		DeletionProtection: types.BoolValue(reg.DeletionProtection),

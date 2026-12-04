@@ -2,12 +2,12 @@
 page_title: "kupe_app_environment Resource - kupe"
 subcategory: ""
 description: |-
-  Manages one Kupe app environment. Applying deploying settings requests a release. A failed first deployment remains in state without taint; a failed update records the accepted settings and reports an error. Increase deployment_revision by one to retry. Destroying the environment deletes its namespace and everything in it; the cluster is kept. Turn deletion protection off and apply before destroying. Connect databases in the databases list. A kupe_secret or kupe_database_binding you add to the namespace yourself blocks destroying the environment until you remove it.
+  Manages one Kupe app environment. Updates that only change tags return once accepted, without waiting for readiness. Applying deploying settings requests a release. A failed first deployment remains in state without taint; a failed update records the accepted settings and reports an error. Increase deployment_revision by one to retry. Destroying the environment deletes its namespace and everything in it; the cluster is kept. Turn deletion protection off and apply before destroying. Connect databases in the databases list. A kupe_secret or kupe_database_binding you add to the namespace yourself blocks destroying the environment until you remove it.
 ---
 
 # kupe_app_environment (Resource)
 
-Manages one Kupe app environment. Applying deploying settings requests a release. A failed first deployment remains in state without taint; a failed update records the accepted settings and reports an error. Increase deployment_revision by one to retry. Destroying the environment deletes its namespace and everything in it; the cluster is kept. Turn deletion protection off and apply before destroying. Connect databases in the `databases` list. A `kupe_secret` or `kupe_database_binding` you add to the namespace yourself blocks destroying the environment until you remove it.
+Manages one Kupe app environment. Updates that only change `tags` return once accepted, without waiting for readiness. Applying deploying settings requests a release. A failed first deployment remains in state without taint; a failed update records the accepted settings and reports an error. Increase deployment_revision by one to retry. Destroying the environment deletes its namespace and everything in it; the cluster is kept. Turn deletion protection off and apply before destroying. Connect databases in the `databases` list. A `kupe_secret` or `kupe_database_binding` you add to the namespace yourself blocks destroying the environment until you remove it.
 
 ## Example usage
 
@@ -190,6 +190,7 @@ Destroying an environment deletes its namespace and everything in it. Its own Va
 - `deployment_revision` (Number) Increase by one to retry the current deployment. An unchanged apply never retries.
 - `domains` (Set of String) Complete set of exact lowercase custom hostnames. Domain changes do not deploy.
 - `secrets` (Attributes List) Vault paths referenced by the app. Write their values in the console Vault page. (see [below for nested schema](#nestedatt--secrets))
+- `tags` (Map of String) Your tags on this resource. Terraform manages the whole map: tags added elsewhere are removed on the next apply, and removing this attribute clears them. Tags set by an app environment are not shown here.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
 ### Read-Only

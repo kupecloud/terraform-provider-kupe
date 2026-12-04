@@ -30,6 +30,7 @@ func (d *RegistryDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 		Description: "Reads your tenant's Kupe container registry. A tenant has at most one, named `registry`; " +
 			"reading fails when the tenant has none.",
 		Attributes: map[string]schema.Attribute{
+			"tags": tagsDataSourceAttribute(),
 			"name": schema.StringAttribute{
 				Description: "Registry name: `registry`, the default and the only value accepted.",
 				Optional:    true,

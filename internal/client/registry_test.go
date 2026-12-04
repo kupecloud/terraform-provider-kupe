@@ -162,7 +162,7 @@ func TestRegistryBindingLifecycle(t *testing.T) {
 	}
 	// An empty list reaches the wire as [], never null: [] removes every push
 	// namespace, null is refused.
-	if _, _, err := c.UpdateRegistryBinding(ctx, "registry", "prod", `"3"`, PatchRegistryBindingRequest{}); err != nil {
+	if _, _, err := c.UpdateRegistryBinding(ctx, "registry", "prod", `"3"`, PatchRegistryBindingRequest{PushNamespaces: &[]string{}}); err != nil {
 		t.Fatal(err)
 	}
 	if req := mock.lastRequest(); req.Body != `{"pushNamespaces":[]}`+"\n" && req.Body != `{"pushNamespaces":[]}` {
