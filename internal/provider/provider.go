@@ -167,6 +167,8 @@ func (p *KupeProvider) DataSources(_ context.Context) []func() datasource.DataSo
 		NewDatabaseBackupDataSource,
 		NewRegistryDataSource,
 		NewAppImageDataSource,
+		NewAppDataSource,
+		NewAppEnvironmentDataSource,
 	}
 }
 
