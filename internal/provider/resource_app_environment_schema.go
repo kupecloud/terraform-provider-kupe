@@ -144,25 +144,35 @@ func appDatabasesAttribute() schema.ListNestedAttribute {
 	}}}
 }
 
+// The default requests, the same as kupe-api's and kupe-cli's: small enough
+// that a default app fits beside others on a small cluster.
+const (
+	defaultAppRequestCPU    = "50m"
+	defaultAppRequestMemory = "64Mi"
+)
+
 func appRuntimeAttribute() schema.SingleNestedAttribute {
 	stringsList := func(description string) schema.ListAttribute {
 		return schema.ListAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: description, Default: listdefault.StaticValue(types.ListValueMust(types.StringType, []attr.Value{})), Validators: []validator.List{listvalidator.SizeAtMost(32)}}
 	}
-	quantity := func(cpu, memory string) schema.SingleNestedAttribute {
-		return schema.SingleNestedAttribute{Optional: true, Computed: true, Default: objectdefault.StaticValue(appDefaultQuantities(cpu, memory)), Attributes: map[string]schema.Attribute{
+	quantity := func(cpu, memory, description string) schema.SingleNestedAttribute {
+		return schema.SingleNestedAttribute{Optional: true, Computed: true, Default: objectdefault.StaticValue(appDefaultQuantities(cpu, memory)), Description: description, Attributes: map[string]schema.Attribute{
 			"cpu":    schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(cpu), Validators: cpuQuantityValidators(), Description: "CPU quantity."},
 			"memory": schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(memory), Validators: sizeQuantityValidators(), Description: "Memory quantity."},
 		}}
 	}
-	resources := types.ObjectValueMust(appResourcesTypes, map[string]attr.Value{"requests": appDefaultQuantities("250m", "256Mi"), "limits": appDefaultQuantities("1", "512Mi")})
+	resources := types.ObjectValueMust(appResourcesTypes, map[string]attr.Value{"requests": appDefaultQuantities(defaultAppRequestCPU, defaultAppRequestMemory), "limits": appDefaultQuantities("1", "512Mi")})
 	health := types.ObjectValueMust(appHealthTypes, map[string]attr.Value{"readiness": appDefaultProbe(), "liveness": types.ObjectNull(appProbeTypes)})
 	return schema.SingleNestedAttribute{Required: true, Description: "Complete runtime configuration. Images must be pinned by digest.", Attributes: map[string]schema.Attribute{
-		"image":     schema.StringAttribute{Required: true, Validators: []validator.String{appImageDigest{}}, Description: "Image including a registry host and sha256 digest."},
-		"port":      schema.Int64Attribute{Required: true, Validators: []validator.Int64{int64validator.Between(1, 65535)}, Description: "Container port."},
-		"replicas":  schema.Int64Attribute{Optional: true, Computed: true, Default: int64default.StaticInt64(1), Validators: []validator.Int64{int64validator.Between(1, 10)}, Description: "Number of pods, 1 to 10. Not used while autoscaling is set."},
-		"resources": schema.SingleNestedAttribute{Optional: true, Computed: true, Default: objectdefault.StaticValue(resources), Description: "Requests and limits.", Attributes: map[string]schema.Attribute{"requests": quantity("250m", "256Mi"), "limits": quantity("1", "512Mi")}},
-		"command":   stringsList("Entrypoint, at most 32 strings of 1024 bytes each."),
-		"args":      stringsList("Arguments, at most 32 strings of 1024 bytes each."),
+		"image":    schema.StringAttribute{Required: true, Validators: []validator.String{appImageDigest{}}, Description: "Image including a registry host and sha256 digest."},
+		"port":     schema.Int64Attribute{Required: true, Validators: []validator.Int64{int64validator.Between(1, 65535)}, Description: "Container port."},
+		"replicas": schema.Int64Attribute{Optional: true, Computed: true, Default: int64default.StaticInt64(1), Validators: []validator.Int64{int64validator.Between(1, 10)}, Description: "Number of pods, 1 to 10. Not used while autoscaling is set."},
+		"resources": schema.SingleNestedAttribute{Optional: true, Computed: true, Default: objectdefault.StaticValue(resources), Description: "Requests and limits.", Attributes: map[string]schema.Attribute{
+			"requests": quantity(defaultAppRequestCPU, defaultAppRequestMemory, "CPU and memory each pod asks for, counted against the cluster's size. Defaults to 50m CPU and 64Mi memory."),
+			"limits":   quantity("1", "512Mi", "Most CPU and memory each pod can use. Defaults to 1 CPU and 512Mi memory."),
+		}},
+		"command": stringsList("Entrypoint, at most 32 strings of 1024 bytes each."),
+		"args":    stringsList("Arguments, at most 32 strings of 1024 bytes each."),
 		"env": schema.ListNestedAttribute{Optional: true, Computed: true, Default: listdefault.StaticValue(types.ListValueMust(types.ObjectType{AttrTypes: appEnvTypes}, []attr.Value{})), Description: "Ordered environment variables. Choose value or secret_key_ref per entry.", Validators: []validator.List{listvalidator.SizeAtMost(100)}, NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 			"name":  schema.StringAttribute{Required: true, Description: "Environment variable name."},
 			"value": schema.StringAttribute{Optional: true, Description: "Literal value. Use secret_key_ref for credentials."},

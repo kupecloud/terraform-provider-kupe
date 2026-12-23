@@ -33,7 +33,7 @@ func appTestEnvironmentModel() AppEnvironmentResourceModel {
 	return AppEnvironmentResourceModel{
 		App: types.StringValue("shop"), Name: types.StringValue("production"), Cluster: types.StringValue("europe"),
 		DeletionProtection: types.BoolValue(true), DeploymentRevision: types.Int64Value(1),
-		Runtime:        appRuntimeToObject(&client.AppRuntime{Image: "ghcr.io/kupecloud/hello-kupe@sha256:" + strings.Repeat("a", 64), Port: 8080, Replicas: 1, Resources: client.AppResources{Requests: client.AppQuantities{CPU: "250m", Memory: "256Mi"}, Limits: client.AppQuantities{CPU: "1", Memory: "512Mi"}}, HealthChecks: client.AppHealthChecks{Readiness: &client.AppProbe{TCP: &client.AppTCPProbe{}}}}),
+		Runtime:        appRuntimeToObject(&client.AppRuntime{Image: "ghcr.io/kupecloud/hello-kupe@sha256:" + strings.Repeat("a", 64), Port: 8080, Replicas: 1, Resources: client.AppResources{Requests: client.AppQuantities{CPU: "50m", Memory: "64Mi"}, Limits: client.AppQuantities{CPU: "1", Memory: "512Mi"}}, HealthChecks: client.AppHealthChecks{Readiness: &client.AppProbe{TCP: &client.AppTCPProbe{}}}}),
 		Secrets:        types.ListValueMust(types.ObjectType{AttrTypes: appSecretTypes}, []attr.Value{}),
 		Databases:      types.ListValueMust(types.ObjectType{AttrTypes: appDatabaseTypes}, []attr.Value{}),
 		DatabaseStatus: types.ListValueMust(types.ObjectType{AttrTypes: appDatabaseStatusTypes}, []attr.Value{}),
@@ -147,7 +147,7 @@ func TestAppEnvironmentConfigurationValidatesCrossFieldLimits(t *testing.T) {
 		}, "runtime.env[0]"},
 		{"long multibyte argument", func(w *client.AppRuntime) { w.Args = []string{strings.Repeat("é", 513)} }, "runtime.args[0]"},
 		{"both probes", func(w *client.AppRuntime) { w.HealthChecks.Readiness.HTTP = &client.AppHTTPProbe{Path: "/"} }, "runtime.health_checks.readiness"},
-		{"limit below request", func(w *client.AppRuntime) { w.Resources.Limits.CPU = "100m" }, "runtime.resources.limits.cpu"},
+		{"limit below request", func(w *client.AppRuntime) { w.Resources.Limits.CPU = "25m" }, "runtime.resources.limits.cpu"},
 		{"autoscaling pod range", func(w *client.AppRuntime) {
 			w.Autoscaling = &client.AppAutoscaling{MinPods: 2, MaxPods: 6, CPUPercent: 70}
 		}, ""},

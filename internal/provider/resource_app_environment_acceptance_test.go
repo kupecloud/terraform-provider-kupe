@@ -70,7 +70,10 @@ func TestAccAppEnvironmentLifecycleImportAndRetry(t *testing.T) {
 	defer mock.close()
 	config := testAccAppEnvironmentConfig(mock.url(), "a", "")
 	acc.UnitTest(t, acc.TestCase{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories(), Steps: []acc.TestStep{
-		{Config: config, Check: acc.ComposeTestCheckFunc(acc.TestCheckResourceAttr(appEnvironmentAddr, "phase", "Running"), acc.TestCheckResourceAttr(appEnvironmentAddr, "deployment_revision", "1"))},
+		{Config: config, Check: acc.ComposeTestCheckFunc(acc.TestCheckResourceAttr(appEnvironmentAddr, "phase", "Running"), acc.TestCheckResourceAttr(appEnvironmentAddr, "deployment_revision", "1"),
+			// Requests left unset take the platform's defaults; limits keep theirs.
+			acc.TestCheckResourceAttr(appEnvironmentAddr, "runtime.resources.requests.cpu", "50m"), acc.TestCheckResourceAttr(appEnvironmentAddr, "runtime.resources.requests.memory", "64Mi"),
+			acc.TestCheckResourceAttr(appEnvironmentAddr, "runtime.resources.limits.cpu", "1"), acc.TestCheckResourceAttr(appEnvironmentAddr, "runtime.resources.limits.memory", "512Mi"))},
 		{ResourceName: appEnvironmentAddr, ImportState: true, ImportStateId: "shop/production", ImportStateVerify: true, ImportStateVerifyIdentifierAttribute: "name"},
 		{Config: testAccAppEnvironmentConfig(mock.url(), "a", "deployment_revision = 2"), Check: acc.TestCheckResourceAttr(appEnvironmentAddr, "deployment_revision", "2")},
 		{Config: testAccAppEnvironmentConfig(mock.url(), "b", "deployment_revision = 3\ndomains = [\"shop.example.com\"]"), Check: acc.TestCheckResourceAttr(appEnvironmentAddr, "deployment_revision", "3")},
