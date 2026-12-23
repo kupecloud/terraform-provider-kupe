@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -314,6 +316,9 @@ func (r *AppEnvironmentResource) waitAppEnvironment(ctx context.Context, timeout
 	var pinned string
 	var degradedSince time.Time
 	last := accepted
+	// watched is the last read of the pinned release, else of the requested
+	// one: a timeout says what it reported.
+	var watched *client.AppRelease
 	detail := ""
 	err := pollUntil(ctx, timeout, func(ctx context.Context) (bool, error) {
 		current, etag, err := r.client.GetAppEnvironment(ctx, accepted.App, accepted.Environment)
@@ -361,6 +366,7 @@ func (r *AppEnvironmentResource) waitAppEnvironment(ctx context.Context, timeout
 		if err != nil {
 			return false, err
 		}
+		watched = appReleaseNamed(releases, pinned, appRefName(current))
 		if pinned == "" {
 			if current.Generation != accepted.Generation || current.Status.RequestedRelease == nil || current.Status.Deployment == nil || current.Status.Deployment.Release == nil || current.Status.Deployment.Release.Name != current.Status.RequestedRelease.Name {
 				return false, nil
@@ -423,7 +429,7 @@ func (r *AppEnvironmentResource) waitAppEnvironment(ctx context.Context, timeout
 		if isTerminalAPIError(err) {
 			detail = apiErrorDetail(err)
 		} else {
-			detail = fmt.Sprintf("The %s timeout ended before the requested release completed. Current requested release: %q. %s", op, appRefName(last), appEnvironmentOutcome(last))
+			detail = fmt.Sprintf("The %s timeout ended before the requested release completed. Current requested release: %q. %s", op, appRefName(last), appEnvironmentOutcome(last)) + appReleaseMessage(watched)
 		}
 	}
 	detail += "\n\n" + appChangeRecordedNotice + "\n\nTo request another deployment, increase `deployment_revision` by one and apply."
@@ -455,6 +461,40 @@ func appEnvironmentOutcome(env *client.AppEnvironment) string {
 	return message
 }
 
+// appReleaseNamed is the release called pinned, else the one called
+// requested, from releases; nil when neither is listed.
+func appReleaseNamed(releases []client.AppRelease, pinned, requested string) *client.AppRelease {
+	name := pinned
+	if name == "" {
+		name = requested
+	}
+	for i := range releases {
+		if name != "" && releases[i].Name == name {
+			return &releases[i]
+		}
+	}
+	return nil
+}
+
+// appReleaseMessage is the release's own message, the operator's
+// tenant-safe sentence of what holds or failed it and what to do, as a
+// sentence after a space; "" when it has none.
+func appReleaseMessage(release *client.AppRelease) string {
+	if release == nil {
+		return ""
+	}
+	message := strings.TrimSpace(release.Status.Message)
+	if message == "" {
+		return ""
+	}
+	first, size := utf8.DecodeRuneInString(message)
+	message = string(unicode.ToUpper(first)) + message[size:]
+	if !strings.HasSuffix(message, ".") && !strings.HasSuffix(message, "!") && !strings.HasSuffix(message, "?") {
+		message += "."
+	}
+	return " " + message
+}
+
 func releaseRefString(ref *client.AppReleaseRef) string {
 	if ref == nil {
 		return ""
@@ -463,7 +503,7 @@ func releaseRefString(ref *client.AppReleaseRef) string {
 }
 
 func appReleaseFailureDetail(release *client.AppRelease, current *client.AppEnvironment) string {
-	detail := fmt.Sprintf("Requested release %q ended %s, reason %q.", release.Name, release.Status.Phase, release.Status.Reason)
+	detail := fmt.Sprintf("Requested release %q ended %s, reason %q.", release.Name, release.Status.Phase, release.Status.Reason) + appReleaseMessage(release)
 	if release.Status.Recovery != nil {
 		detail += fmt.Sprintf(" Recovery phase %q, release %q.", release.Status.Recovery.Phase, releaseRefString(release.Status.Recovery.Release))
 	}

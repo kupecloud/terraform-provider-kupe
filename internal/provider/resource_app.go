@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
@@ -54,7 +56,17 @@ var appKind = serviceKind[AppResourceModel, client.App]{
 		return c.GetApp(ctx, m.Name.ValueString())
 	},
 	del: func(ctx context.Context, c *client.Client, m *AppResourceModel) error {
-		return c.DeleteApp(ctx, m.Name.ValueString(), m.ETag.ValueString())
+		err := c.DeleteApp(ctx, m.Name.ValueString(), m.ETag.ValueString())
+		if !appEnvironmentsChanged(err) {
+			return err
+		}
+		// Name what is left, so the diagnostic says what to wait for or
+		// delete. An app that cannot be read leaves the list unknown.
+		remaining := &appEnvironmentsRemainError{err: err}
+		if app, _, getErr := c.GetApp(ctx, m.Name.ValueString()); getErr == nil && app.Status != nil {
+			remaining.environments = app.Status.Environments
+		}
+		return remaining
 	},
 	mapToState: mapAppToState,
 	timeoutsOf: func(m *AppResourceModel) timeouts.Value { return m.Timeouts },
@@ -79,6 +91,10 @@ var appKind = serviceKind[AppResourceModel, client.App]{
 		return changed
 	},
 	deleteRefused: func(m *AppResourceModel, err error) (string, string, bool) {
+		var remaining *appEnvironmentsRemainError
+		if errors.As(err, &remaining) {
+			return "app still has an environment", remaining.detail(m.Name.ValueString()), true
+		}
 		if !client.IsDeletionProtected(err) {
 			return "", "", false
 		}
@@ -87,6 +103,48 @@ var appKind = serviceKind[AppResourceModel, client.App]{
 	stillDeleting: func(m *AppResourceModel) string {
 		return fmt.Sprintf("The platform accepted the delete, but app %q is still being removed. Terraform has removed it from state. Cleanup continues in the background and the name stays reserved until it finishes. Check the app in the Kupe console before you create it again.", m.Name.ValueString())
 	},
+}
+
+// appEnvironmentsChanged reports kupe-api refusing an app delete because the
+// app still has an environment: Terraform reviews an empty environment list,
+// and the API answers 412 when the app's environments differ from it
+// (kupe-api handler_app.go, appEnvironmentDeletionReview). A stale ETag is
+// also a 412 with the same code, so the message tells them apart.
+func appEnvironmentsChanged(err error) bool {
+	var apiErr *client.APIError
+	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusPreconditionFailed &&
+		strings.Contains(apiErr.Message, "environments changed")
+}
+
+// appEnvironmentsRemainError is kupe-api's refusal to delete an app that
+// still has environments, with the environments the app reported, if it
+// could be read. kupe-api refuses for any environment: one still being
+// deleted, or one created outside this configuration.
+type appEnvironmentsRemainError struct {
+	err          error
+	environments []client.AppEnvironmentSummary
+}
+
+func (e *appEnvironmentsRemainError) Error() string { return e.err.Error() }
+func (e *appEnvironmentsRemainError) Unwrap() error { return e.err }
+
+func (e *appEnvironmentsRemainError) detail(app string) string {
+	if len(e.environments) == 0 {
+		return fmt.Sprintf("App %q was not deleted: it still has an environment, either one still being deleted or one created outside this configuration. Delete it, then run apply again.", app)
+	}
+	names := make([]string, 0, len(e.environments))
+	for _, env := range e.environments {
+		name := strconv.Quote(env.Name)
+		if env.Phase != "" {
+			name += " (" + env.Phase + ")"
+		}
+		names = append(names, name)
+	}
+	if len(names) == 1 {
+		return fmt.Sprintf("App %q was not deleted: it still has environment %s. Wait for it to go, or delete it if it was created outside this configuration, then run apply again.", app, names[0])
+	}
+	list := strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+	return fmt.Sprintf("App %q was not deleted: it still has environments %s. Wait for them to go, or delete any created outside this configuration, then run apply again.", app, list)
 }
 
 func (r *AppResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {

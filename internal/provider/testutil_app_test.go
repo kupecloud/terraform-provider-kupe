@@ -2,6 +2,7 @@ package provider
 
 import (
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/kupecloud/terraform-provider-kupe/internal/client"
@@ -115,6 +116,19 @@ func (m *mockKupeAPI) serveApps(w http.ResponseWriter, r *http.Request) {
 			app["status"] = map[string]any{"phase": "Terminating", "observedGeneration": app["generation"]}
 		} else {
 			status := map[string]any{"phase": "Running", "observedGeneration": app["generation"]}
+			// The operator's summary of the app's environments (managedapp/summary.go).
+			environments := []map[string]any{}
+			for _, env := range m.appEnvironments {
+				if env.App == name {
+					phase := ""
+					if env.Status != nil {
+						phase = env.Status.Phase
+					}
+					environments = append(environments, map[string]any{"name": env.Environment, "phase": phase})
+				}
+			}
+			sort.Slice(environments, func(i, j int) bool { return environments[i]["name"].(string) < environments[j]["name"].(string) })
+			status["environments"] = environments
 			if len(m.appStatuses) > 0 {
 				for key, value := range m.appStatuses[0] {
 					status[key] = value
@@ -162,7 +176,8 @@ func (m *mockKupeAPI) serveApps(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, env := range m.appEnvironments {
 			if env.App == name {
-				mockError(w, http.StatusPreconditionFailed, "precondition_failed", "the app has remaining environments")
+				// kupe-api's words (handler_app.go, appEnvironmentDeletionReview).
+				mockError(w, http.StatusPreconditionFailed, "precondition_failed", "the app's environments changed; read them and review the deletion again")
 				return
 			}
 		}
