@@ -317,8 +317,8 @@ Required:
 
 Optional:
 
-- `limits` (Attributes) (see [below for nested schema](#nestedatt--runtime--resources--limits))
-- `requests` (Attributes) (see [below for nested schema](#nestedatt--runtime--resources--requests))
+- `limits` (Attributes) Most CPU and memory each pod can use. Defaults to 1 CPU and 512Mi memory. (see [below for nested schema](#nestedatt--runtime--resources--limits))
+- `requests` (Attributes) CPU and memory each pod asks for, counted against the cluster's size. Defaults to 50m CPU and 64Mi memory. (see [below for nested schema](#nestedatt--runtime--resources--requests))
 
 <a id="nestedatt--runtime--resources--limits"></a>
 ### Nested Schema for `runtime.resources.limits`
