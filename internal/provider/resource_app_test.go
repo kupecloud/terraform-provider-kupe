@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"regexp"
 	"strings"
 	"testing"
@@ -60,6 +61,72 @@ func TestAccAppResourceProtectedDestroyPreservesIdentity(t *testing.T) {
 		{Config: testAccAppConfig(mock.url(), true), Destroy: true, ExpectError: regexp.MustCompile("(?s)app has deletion protection enabled.*deletion_protection = false")},
 		{Config: testAccAppConfig(mock.url(), false)},
 	}})
+}
+
+// An environment left when the app is destroyed: kupe-api refuses the empty
+// reviewed set with a 412, and the diagnostic names what is left and says
+// what to do next rather than blaming a concurrent client.
+func TestAccAppResourceDestroyWithRemainingEnvironmentSaysWhatToDo(t *testing.T) {
+	mock := newMockKupeAPI()
+	defer mock.close()
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories(), Steps: []resource.TestStep{
+		{Config: testAccAppConfig(mock.url(), false)},
+		{
+			PreConfig: func() {
+				mock.appEnvironments["shop/staging"] = &client.AppEnvironment{App: "shop", Environment: "staging", Status: &client.AppEnvironmentStatus{Phase: "Terminating"}}
+			},
+			Config: testAccAppConfig(mock.url(), false), Destroy: true,
+			ExpectError: regexp.MustCompile(`(?s)app still has an environment.*it\s+still\s+has\s+environment\s+"staging"\s+\(Terminating\)\.\s+Wait\s+for\s+it\s+to\s+go,\s+or\s+delete\s+it\s+if\s+it\s+was\s+created\s+outside\s+this\s+configuration,\s+then\s+run\s+apply\s+again\.`),
+		},
+		{PreConfig: func() { delete(mock.appEnvironments, "shop/staging") }, Config: testAccAppConfig(mock.url(), false)},
+	}})
+}
+
+func TestAppDeleteNamesRemainingEnvironments(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		environments map[string]string
+		unreadable   bool
+		want         string
+	}{
+		{"one", map[string]string{"staging": "Terminating"}, false,
+			`App "shop" was not deleted: it still has environment "staging" (Terminating). Wait for it to go, or delete it if it was created outside this configuration, then run apply again.`},
+		{"several", map[string]string{"staging": "Terminating", "qa": "Running"}, false,
+			`App "shop" was not deleted: it still has environments "qa" (Running) and "staging" (Terminating). Wait for them to go, or delete any created outside this configuration, then run apply again.`},
+		{"app unreadable", map[string]string{"staging": "Terminating"}, true,
+			`App "shop" was not deleted: it still has an environment, either one still being deleted or one created outside this configuration. Delete it, then run apply again.`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := newMockKupeAPI()
+			defer mock.close()
+			app := map[string]any{"name": "shop", "uid": "app-1", "generation": 1, "deletionProtection": false}
+			mock.apps["shop"] = app
+			for env, phase := range tc.environments {
+				mock.appEnvironments["shop/"+env] = &client.AppEnvironment{App: "shop", Environment: env, Status: &client.AppEnvironmentStatus{Phase: phase}}
+			}
+			mock.appReadsUnavailable = tc.unreadable
+			m := &AppResourceModel{Name: types.StringValue("shop"), ETag: types.StringValue(mockAppETag(app))}
+			err := appKind.del(context.Background(), client.New(mock.url(), "acme", "test-token"), m)
+			summary, detail, refused := appKind.deleteRefused(m, err)
+			if !refused || summary != "app still has an environment" || detail != tc.want {
+				t.Fatalf("got %v %q %q (err %v)", refused, summary, detail, err)
+			}
+			if client.ErrorCode(err) != "precondition_failed" {
+				t.Fatalf("the refusal must stay terminal for the delete retry: %v", err)
+			}
+		})
+	}
+}
+
+func TestAppDeleteRefusedIgnoresStaleETag(t *testing.T) {
+	m := &AppResourceModel{Name: types.StringValue("shop")}
+	stale := &client.APIError{StatusCode: http.StatusPreconditionFailed, Code: "precondition_failed", Message: `app "shop" has been modified, please retry`}
+	if appEnvironmentsChanged(stale) {
+		t.Fatal("a stale ETag read as environments left")
+	}
+	if _, _, refused := appKind.deleteRefused(m, stale); refused {
+		t.Fatal("a stale ETag read as environments left")
+	}
 }
 
 func TestAccAppResourceDisabledCreate(t *testing.T) {

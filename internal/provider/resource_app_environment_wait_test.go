@@ -63,6 +63,12 @@ func TestAppEnvironmentWaitReleaseIdentityAndFailures(t *testing.T) {
 			t.Cleanup(func() { appDegradedGrace = old })
 			e.Status.Phase = "Degraded"
 		}, "remained Degraded", false, false},
+		{"failure carries the release message", "Failed", "update", func(m *mockKupeAPI, e *client.AppEnvironment) {
+			m.appReleases["shop/production"][0].Status.Message = "your app's pods didn't become ready; check its logs"
+		}, `reason "TestOutcome". Your app's pods didn't become ready; check its logs.`, false, false},
+		{"timeout carries the held release message", "Pending", "update", func(m *mockKupeAPI, e *client.AppEnvironment) {
+			m.appReleases["shop/production"][0].Status.Message = "This update needs another 250m CPU, but cluster europe has 100m CPU left. Lower the app's requests or resize the cluster."
+		}, `timeout ended before the requested release completed. Current requested release: "shop-production-1". Deployment phase "Pending", reason "TestOutcome". This update needs another 250m CPU, but cluster europe has 100m CPU left. Lower the app's requests or resize the cluster.`, false, true},
 		{"identity changes after history", "Succeeded", "update", func(m *mockKupeAPI, e *client.AppEnvironment) {
 			m.appEnvironmentHistoryHook = func(e *client.AppEnvironment) { e.UID = "replacement" }
 		}, "old release does not verify", false, false},
