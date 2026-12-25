@@ -1,0 +1,32 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile "examples/resources/kupe_run_name/resource.tf" }}
+
+To serve the hostname from an app, set `domains = [kupe_run_name.shop.hostname]` on a [`kupe_app_environment`](app_environment.md) on the same cluster. The claimed hostname counts toward the environment's five-domain limit. The reference lets Terraform detach or destroy the environment before releasing the name.
+
+## Move or release a name
+
+If Terraform applies a claim your tenant already owns on the same cluster, it takes the claim into state. Destroying the Terraform resource releases the name, including a claim that existed before the apply.
+
+Before changing `cluster` or destroying the claim, remove the hostname from any domains that use it and apply that change. The provider retries an in-use refusal for up to two minutes while the platform clears those references. If a refusal persists, the claim stays in Terraform state and the error identifies the objects still using the hostname.
+
+Changing the cluster on both the name and its environment together can require a second apply. To stage the move, detach the hostname and apply first. Then move the name and the environment to the destination cluster and apply before adding the hostname again.
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Import the claim by name, without the `.kupe.run` suffix.
+
+{{ codefile "shell" "examples/resources/kupe_run_name/import.sh" }}

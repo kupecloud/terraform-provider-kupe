@@ -123,6 +123,7 @@ type mockKupeAPI struct {
 	mockClusterAccessTokenState
 	mockSecretState
 	mockAppState
+	mockRunNameState
 	// Manual backups and restores (testutil_backup_test.go).
 	mockBackupState
 }
@@ -149,6 +150,7 @@ func newMockKupeAPI(decorators ...func(http.Handler) http.Handler) *mockKupeAPI 
 		mockRegistryState:           newMockRegistryState(),
 		mockClusterAccessTokenState: newMockClusterAccessTokenState(),
 		mockAppState:                newMockAppState(),
+		mockRunNameState:            mockRunNameState{runNames: make(map[string]*client.RunName)},
 		mockBackupState:             newMockBackupState(),
 		databases:                   make(map[string]map[string]any),
 		databaseBindings:            make(map[string]map[string]any),
@@ -278,6 +280,8 @@ func (m *mockKupeAPI) handler(w http.ResponseWriter, r *http.Request) {
 	}
 	// Route matching
 	switch {
+	case r.URL.Path == mockRunNamesPath || strings.HasPrefix(r.URL.Path, mockRunNamesPath+"/"):
+		m.serveRunNames(w, r)
 	case r.URL.Path == mockAppImagePath:
 		m.serveAppImage(w, r)
 	case strings.HasPrefix(r.URL.Path, mockAppsPath):

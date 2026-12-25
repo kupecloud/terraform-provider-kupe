@@ -141,11 +141,12 @@ type ErrorResponse struct {
 // shape duplicates `error` for backward compatibility, so legacy-only
 // callers still see a useful Message.
 type errorEnvelope struct {
-	Code     string `json:"code,omitempty"`
-	Severity string `json:"severity,omitempty"`
-	Message  string `json:"message,omitempty"`
-	Field    string `json:"field,omitempty"`
-	Error    string `json:"error,omitempty"`
+	Code     string       `json:"code,omitempty"`
+	Severity string       `json:"severity,omitempty"`
+	Message  string       `json:"message,omitempty"`
+	Field    string       `json:"field,omitempty"`
+	Error    string       `json:"error,omitempty"`
+	UsedBy   []RunNameUse `json:"usedBy,omitempty"`
 }
 
 // APIError represents an error from the kupe API.
@@ -167,6 +168,8 @@ type APIError struct {
 	RetryAfter string
 	// NonJSON is true when the response body is not a JSON error envelope.
 	NonJSON bool
+	// UsedBy identifies the objects named in a run-name in-use refusal.
+	UsedBy []RunNameUse
 }
 
 func (e *APIError) Error() string {
@@ -297,6 +300,7 @@ func (c *Client) requestWithPrecondition(ctx context.Context, method, path, etag
 		var env errorEnvelope
 		if json.Unmarshal(respBody, &env) == nil {
 			apiErr.NonJSON = false
+			apiErr.UsedBy = env.UsedBy
 			switch {
 			case env.Code != "":
 				apiErr.Code = env.Code
