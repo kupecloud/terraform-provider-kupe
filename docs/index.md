@@ -38,6 +38,7 @@ Use an `https://` host. The provider accepts plain HTTP only for `localhost` and
 
 - `kupe_app`
 - `kupe_app_environment`
+- `kupe_run_name`
 - `kupe_cluster`
 - `kupe_cluster_access_token`
 - `kupe_database`
@@ -56,6 +57,7 @@ Use an `https://` host. The provider accepts plain HTTP only for `localhost` and
 ## Data sources
 
 - `kupe_app_image`
+- `kupe_run_name`
 - `kupe_tenant`
 - `kupe_cluster`
 - `kupe_database`

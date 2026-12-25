@@ -197,3 +197,16 @@ const (
 	CodeDedicatedCredentialsIrreversible = "dedicated_credentials_irreversible"
 	CodeInvalidBindingCredentials        = "invalid_binding_credentials"
 )
+
+// Run-name claim, cluster change and release refusals.
+const (
+	CodeRunNameTaken              = "run_name_taken"
+	CodeRunNameHeld               = "run_name_held"
+	CodeRunNameInUse              = "run_name_in_use"
+	CodeRunNameClusterUnavailable = "run_name_cluster_unavailable"
+	CodeRunNameReleased           = "run_name_released"
+	CodeRunNameReleaseLimit       = "run_name_release_limit"
+	CodeRunNameReserved           = "run_name_reserved"
+	CodeRunNameInvalid            = "run_name_invalid"
+	CodeRunNameBusy               = "run_name_busy"
+)

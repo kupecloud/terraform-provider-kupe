@@ -489,3 +489,21 @@ func apiErrorDetail(err error) string {
 		return base
 	}
 }
+
+// runNameInUseDetail preserves the API sentence and identifies each object
+// whose domain must be detached before moving or releasing the name.
+func runNameInUseDetail(apiErr *client.APIError, hostname, next string) string {
+	detail := apiErrorDetail(apiErr)
+	if len(apiErr.UsedBy) == 0 {
+		return detail
+	}
+	users := make([]string, 0, len(apiErr.UsedBy))
+	for _, use := range apiErr.UsedBy {
+		ref := use.Name
+		if use.Namespace != "" {
+			ref = use.Namespace + "/" + ref
+		}
+		users = append(users, use.Kind+" "+ref)
+	}
+	return detail + fmt.Sprintf("\n\nRemove %s from: %s, apply, then %s.", hostname, strings.Join(users, ", "), next)
+}
