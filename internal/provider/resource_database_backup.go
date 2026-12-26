@@ -164,10 +164,7 @@ func (r *DatabaseBackupResource) Schema(ctx context.Context, _ resource.SchemaRe
 	// change, so a change takes a new one.
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
-		Description: "Backups and restores are not yet available on Kupe. Setting `backup` or `source` on a " +
-			"`kupe_database`, or creating a `kupe_database_backup`, fails with error code `backups_unavailable`. " +
-			"Keep your own backups for now.\n\n" +
-			"Once backups are available, this resource takes a manual backup of a Kupe database. Create waits " +
+		Description: "Takes a manual backup of a Kupe database. Create waits " +
 			"until the backup is `Completed`, and fails straight away if the backup fails. A backup that fails " +
 			"or times out on create stays in state, marked tainted. Changing `name` or `database` takes a new " +
 			"backup. The timeouts default to 60 minutes for create and 15 minutes for delete; set longer ones " +
