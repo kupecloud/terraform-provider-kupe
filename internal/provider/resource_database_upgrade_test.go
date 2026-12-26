@@ -9,7 +9,12 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -485,20 +490,23 @@ func TestAccDatabaseResource_MajorUpgradeApplyAgainWaits(t *testing.T) {
 				ExpectError: regexp.MustCompile(`database update timed out`),
 			},
 			{
-				// The upgrade finishes while the second apply waits.
+				// The upgrade finishes only after many more GETs than the
+				// plan and an apply that does not wait make.
 				PreConfig: func() {
-					go func() {
-						time.Sleep(500 * time.Millisecond)
-						mock.setState(func(m *mockKupeAPI) {
-							m.databaseStatuses = []map[string]any{{
-								"phase": "Running", "currentVersion": "18.1",
-								"conditions": []any{
-									map[string]any{"type": "Ready", "status": "True", "reason": "Healthy"},
-									map[string]any{"type": "UpgradeInProgress", "status": "False", "reason": "UpgradeSucceeded"},
-								},
-							}}
+					mock.setState(func(m *mockKupeAPI) {
+						waiting := m.databaseStatuses[len(m.databaseStatuses)-1]
+						statuses := make([]map[string]any, 0, 31)
+						for range 30 {
+							statuses = append(statuses, waiting)
+						}
+						m.databaseStatuses = append(statuses, map[string]any{
+							"phase": "Running", "currentVersion": "18.1",
+							"conditions": []any{
+								map[string]any{"type": "Ready", "status": "True", "reason": "Healthy"},
+								map[string]any{"type": "UpgradeInProgress", "status": "False", "reason": "UpgradeSucceeded"},
+							},
 						})
-					}()
+					})
 				},
 				Config: testAccDatabaseConfig(mock.url(), upgradeDB("18", "2m")),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
@@ -866,7 +874,8 @@ func TestHoldDetail(t *testing.T) {
 	if summary != "database upgrade is on hold" {
 		t.Errorf("summary = %q", summary)
 	}
-	for _, want := range []string{"major 18 is not offered", "`version = \"17\"`", "stopped offering major upgrades"} {
+	for _, want := range []string{"major 18 is not offered", "`version = \"17\"`", "stopped offering major upgrades",
+		"still requested", "may start when major upgrades are switched on again", "goes offline", "drops the request"} {
 		if !strings.Contains(detail, want) {
 			t.Errorf("detail %q lacks %q", detail, want)
 		}
@@ -878,6 +887,63 @@ func TestHoldDetail(t *testing.T) {
 	}
 	if s, d := databaseUpgradeNotice(&db); s != "database upgrade is on hold" || !strings.Contains(d, "`version = \"17\"`") {
 		t.Errorf("refresh notice = %q, %q", s, d)
+	}
+}
+
+// TestHoldDetailRetry: only a rolled back upgrade is told to raise the
+// version again; a failed one is left to the platform's message.
+func TestHoldDetailRetry(t *testing.T) {
+	for reason, retry := range map[string]bool{"UpgradeRolledBack": true, "UpgradeFailed": false} {
+		t.Run(reason, func(t *testing.T) {
+			db := upgradeDatabase("18", "17.6", "Running", "False", reason, "False", reason, 3)
+			_, detail := databaseUpgradeFailure(&db)
+			if got := strings.Contains(detail, "raise `version` again"); got != retry {
+				t.Errorf("detail %q suggests a retry = %v, want %v", detail, got, retry)
+			}
+			if !strings.Contains(detail, "`version = \"17\"`") {
+				t.Errorf("detail %q lacks the cancel hint", detail)
+			}
+		})
+	}
+}
+
+// TestVersionMovesUp_WarnsOnUpgrade: a plan that upgrades warns that the
+// database goes offline; other version changes do not.
+func TestVersionMovesUp_WarnsOnUpgrade(t *testing.T) {
+	ctx := context.Background()
+	stateSchema := schema.Schema{Attributes: map[string]schema.Attribute{
+		"current_version": schema.StringAttribute{Computed: true},
+	}}
+	objectType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{"current_version": tftypes.String}}
+	for name, tt := range map[string]struct {
+		state, plan, running string
+		warns                bool
+	}{
+		"upgrade":                          {"17", "18", "17.6", true},
+		"running version not reported":     {"17", "18", "", true},
+		"raised back to the major it runs": {"17", "18", "18.1", false},
+		"cancel":                           {"18", "17", "17.6", false},
+		"unchanged":                        {"18", "18", "17.6", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := tftypes.NewValue(objectType, map[string]tftypes.Value{
+				"current_version": tftypes.NewValue(tftypes.String, tt.running),
+			})
+			resp := &planmodifier.StringResponse{}
+			versionMovesUp().PlanModifyString(ctx, planmodifier.StringRequest{
+				Path:       path.Root("version"),
+				State:      tfsdk.State{Schema: stateSchema, Raw: raw},
+				Plan:       tfsdk.Plan{Schema: stateSchema, Raw: raw},
+				StateValue: types.StringValue(tt.state),
+				PlanValue:  types.StringValue(tt.plan),
+			}, resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("unexpected error: %v", resp.Diagnostics)
+			}
+			if got := resp.Diagnostics.WarningsCount() == 1; got != tt.warns {
+				t.Errorf("warnings = %v, want a warning = %v", resp.Diagnostics, tt.warns)
+			}
+		})
 	}
 }
 
@@ -906,6 +972,9 @@ func TestCancelRefusal(t *testing.T) {
 	}{
 		{"after success, before currentVersion moved", succeeded(3), "database upgrade has finished"},
 		{"the change is not applied yet", upgradeDatabase("18", "17.6", "Running", "False", "UpgradeWaiting", "True", "UpgradeWaiting", 2), "database has not applied its last change yet"},
+		// A pass that fails leaves observedGeneration behind for as long as
+		// it keeps failing, so backing the raise out must get through.
+		{"the platform keeps failing to apply the raise", upgradeDatabase("18", "17.6", "Running", "False", "ReconcileFailed", "True", "UpgradeWaiting", 2), ""},
 		{"UpgradeInProgress written and idle: nothing to cancel", upgradeDatabase("18", "17.6", "Running", "True", "Healthy", "False", "NoUpgrade", 3), "nothing to cancel"},
 		// The webhook keys on UpgradeInProgress and its own observedGeneration,
 		// not on Ready, which a blocking check rewrites.
