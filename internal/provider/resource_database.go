@@ -132,8 +132,8 @@ const (
 		"holding exactly that limit can restore one of its databases that still exists, going one over the limit " +
 		"and over the resource pool by the new database's size. The new database must then be no larger than the " +
 		"source in CPU, memory, storage, high availability and connection pooler. Demo and a tenant already over " +
-		"its pool get no exception. You pay for both until you delete one, and until then no database or cluster " +
-		"can be created or made larger. Deleting a database also deletes its automatic backups. `source` " +
+		"its pool get no exception. Both count towards your usage until you delete one, and until then no " +
+		"database or cluster can be created or made larger. Deleting a database also deletes its automatic backups. `source` " +
 		"is read only when the database is created, and any change to it replaces the database: Terraform " +
 		"deletes it and restores a new one. That includes a value Terraform knows only at apply time, such as " +
 		"the name of a `kupe_database_backup` without `name` that is taken again. Once the database exists, " +
