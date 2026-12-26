@@ -868,7 +868,7 @@ func TestDatabaseCreateErrorDetail_RestoreNotReady(t *testing.T) {
 			name:         "a latest restore with no usable backup",
 			err:          notReady(`database "orders" has no usable backup yet`),
 			src:          &client.DatabaseSource{Database: "orders"},
-			wantSubstr:   []string{"needs a usable backup", "a few minutes after a backup completes", "Try again shortly"},
+			wantSubstr:   []string{"needs a usable backup", "up to 15 minutes after a backup completes", "run `terraform apply` again"},
 			wantNoSubstr: []string{"restore window", "backup named in"},
 		},
 		{

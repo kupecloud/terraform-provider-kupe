@@ -238,11 +238,12 @@ func restoreNotReadyHint(src *client.DatabaseSource) string {
 	case src != nil && src.PointInTime != "":
 		return "The database named in `source` has no restore window available yet, so it cannot be restored " +
 			"to a point in time and nothing was created. Leave `point_in_time` unset to restore to the latest " +
-			"point, or wait until a restore window is available, then run `terraform apply` again."
+			"point, or wait until a restore window is available (it first appears at least an hour after the first " +
+			"full backup), then run `terraform apply` again."
 	default:
 		return "Restoring the database named in `source` to its latest point needs a usable backup, and it has " +
-			"none yet, so nothing was created. This can take a few minutes after a backup completes. Try " +
-			"again shortly with `terraform apply`."
+			"none yet, so nothing was created. This can take up to 15 minutes after a backup completes. " +
+			"Then run `terraform apply` again."
 	}
 }
 

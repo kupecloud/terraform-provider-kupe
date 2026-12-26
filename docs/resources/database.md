@@ -322,7 +322,7 @@ Optional:
 Read-Only:
 
 - `earliest` (String) The oldest point you can restore to (RFC 3339).
-- `latest` (String) The newest point you can restore to: the newest point the backups can reach (RFC 3339).
+- `latest` (String) The newest point you can restore to (RFC 3339): just before the last committed change that has been backed up, so it stays put while the database is quiet.
 
 ## Import
 

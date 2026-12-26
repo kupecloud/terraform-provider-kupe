@@ -109,8 +109,9 @@ const (
 	recoveryWindowDescription = "The restore window: the oldest and newest points you can restore the database " +
 		"to. Null until a restore window is published; restoring to the latest point does not need it."
 	recoveryWindowEarliestDescription = "The oldest point you can restore to (RFC 3339)."
-	recoveryWindowLatestDescription   = "The newest point you can restore to: the newest point the backups can reach (RFC 3339)."
-	backupSizeBytesDescription        = "Bytes the database's backups take up in storage, manual backups " +
+	recoveryWindowLatestDescription   = "The newest point you can restore to (RFC 3339): just before the last committed change " +
+		"that has been backed up, so it stays put while the database is quiet."
+	backupSizeBytesDescription = "Bytes the database's backups take up in storage, manual backups " +
 		"included. 0 until measured."
 )
 
