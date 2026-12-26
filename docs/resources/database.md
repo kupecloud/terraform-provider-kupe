@@ -212,13 +212,13 @@ Grant access with [`kupe_database_binding`](database_binding.md). Each binding p
 
 ### Read-Only
 
-- `backup_size_bytes` (Number) Bytes every full backup and all WAL kept for the database take up in storage, manual backups included. 0 until measured.
+- `backup_size_bytes` (Number) Bytes the database's backups take up in storage, manual backups included. 0 until measured.
 - `created_at` (String) Timestamp when the database was created.
 - `current_version` (String) Full engine version running, e.g. `18.0`.
 - `etag` (String) Resource version used for optimistic locking during updates.
 - `last_backup_at` (String) When the newest full backup finished (RFC 3339). Empty until the first backup completes.
 - `phase` (String) Current phase: Pending, Provisioning, Running, Degraded or Terminating.
-- `recovery_window` (Attributes) The restore window: the oldest and newest points you can restore the database to. Null until the backups report them. (see [below for nested schema](#nestedatt--recovery_window))
+- `recovery_window` (Attributes) The restore window: the oldest and newest points you can restore the database to. Null while there is no window, as before the first one, after it starts again, or on a quiet database. Restoring to the latest point does not need it. (see [below for nested schema](#nestedatt--recovery_window))
 
 <a id="nestedatt--resources"></a>
 ### Nested Schema for `resources`
@@ -322,7 +322,7 @@ Optional:
 Read-Only:
 
 - `earliest` (String) The oldest point you can restore to (RFC 3339).
-- `latest` (String) The newest point you can restore to: the newest WAL saved (RFC 3339).
+- `latest` (String) The newest point you can restore to (RFC 3339): just before a recent commit, which can be 15 minutes or more behind the latest one.
 
 ## Import
 

@@ -225,6 +225,53 @@ func registryChildCreateErrorDetail(err error) string {
 	return apiErrorDetail(err)
 }
 
+// restoreNotReadyHint is the hint for a 409 restore_source_not_ready on the
+// create of a database. The source in the request decides the text, as the
+// operator's webhook decides the refusal, never the API's wording: a backup
+// that has not completed, a point in time with no restore window, or a latest
+// restore with no usable backup.
+func restoreNotReadyHint(src *client.DatabaseSource) string {
+	switch {
+	case src != nil && src.Backup != "":
+		return "The backup named in `source` has not completed, so nothing was created. Wait for it, then " +
+			"run `terraform apply` again."
+	case src != nil && src.PointInTime != "":
+		return "The database named in `source` has no restore window available yet, so it cannot be restored " +
+			"to a point in time and nothing was created. Leave `point_in_time` unset to restore to the latest " +
+			"point, then run `terraform apply` again. A restore window appears once something is committed more " +
+			"than about an hour after a usable full backup, so waiting alone may not bring one."
+	default:
+		return "Restoring the database named in `source` to its latest point needs a usable backup, and it has " +
+			"none yet, so nothing was created. This can take up to 15 minutes after a backup completes. " +
+			"Then run `terraform apply` again."
+	}
+}
+
+// databasePlanLimitHint is the plan_limit_reached hint for a database. It
+// does not suggest deleting one, as apiErrorDetail does for other resources: a
+// database's automatic backups go with it, and someone restoring may be
+// about to delete the database they need them from.
+const databasePlanLimitHint = "Your plan has no room for another one, so nothing was created. Deleting a " +
+	"database also deletes its automatic backups. If you are restoring, read the restore guide before you " +
+	"delete anything."
+
+// databaseCreateErrorDetail is apiErrorDetail for the create of a database:
+// a restore_source_not_ready refusal gets the hint for the source the request
+// named (restoreNotReadyHint), and plan_limit_reached gets
+// databasePlanLimitHint.
+func databaseCreateErrorDetail(err error, src *client.DatabaseSource) string {
+	var apiErr *client.APIError
+	if errors.As(err, &apiErr) {
+		switch {
+		case apiErr.StatusCode == http.StatusConflict && apiErr.Code == client.CodeRestoreSourceNotReady:
+			return apiErrorSummary(apiErr) + "\n\n" + restoreNotReadyHint(src)
+		case apiErr.StatusCode == http.StatusBadRequest && apiErr.Code == client.CodePlanLimitReached:
+			return apiErrorSummary(apiErr) + "\n\n" + databasePlanLimitHint
+		}
+	}
+	return apiErrorDetail(err)
+}
+
 // apiErrorSummary is the status, message and, when present, the canonical
 // error code and field path of an API error. The code is a stable identifier
 // users can quote to support or branch on.
@@ -462,8 +509,8 @@ func apiErrorDetail(err error) string {
 			return base + "\n\nThe cluster holds as many access tokens as it can. Revoke one you no longer use " +
 				"(destroy its `kupe_cluster_access_token`, or revoke it in the Kupe Console), then run `terraform apply` again."
 		case client.CodeRestoreSourceNotReady:
-			return base + "\n\nThe backup named in `source` has not completed, or the database named in `source` " +
-				"has no restore window yet, so nothing was created. Wait for it, then run `terraform apply` again."
+			return base + "\n\nThe source of the restore is not ready yet, so nothing was created. Wait a little, " +
+				"then run `terraform apply` again."
 		case client.CodeBackupLimitReached:
 			return base + "\n\nThe database already keeps 20 manual backups, the most it can, so no backup was " +
 				"taken. Delete one you no longer need, then run `terraform apply` again."

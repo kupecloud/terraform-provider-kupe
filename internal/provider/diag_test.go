@@ -425,12 +425,12 @@ func TestAPIErrorDetail(t *testing.T) {
 			wantSubstr: []string{"at least the storage its source had", "`source_storage`"},
 		},
 		{
-			name: "409 restore_source_not_ready says to wait",
+			name: "409 restore_source_not_ready without a source says to wait",
 			err: &client.APIError{
 				StatusCode: http.StatusConflict, Code: client.CodeRestoreSourceNotReady,
 				Message: "the backup has not completed",
 			},
-			wantSubstr:   []string{"has not completed", "Wait for it"},
+			wantSubstr:   []string{"has not completed", "not ready yet", "Wait a little"},
 			wantNoSubstr: []string{"already exists on the tenant"},
 		},
 		{
@@ -837,4 +837,102 @@ func TestAPIErrorDetailRateLimitRetryAfter(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestDatabaseCreateErrorDetail_PlanLimit: a database at its plan's limit is
+// not told to delete one, which would delete that database's automatic
+// backups.
+func TestDatabaseCreateErrorDetail_PlanLimit(t *testing.T) {
+	err := &client.APIError{
+		StatusCode: http.StatusBadRequest, Code: client.CodePlanLimitReached,
+		Message: "maximum database limit reached: your plan allows 1 database(s)",
+	}
+	for name, src := range map[string]*client.DatabaseSource{"new": nil, "restore": {Database: "orders"}} {
+		t.Run(name, func(t *testing.T) {
+			detail := databaseCreateErrorDetail(err, src)
+			for _, want := range []string{"Error code: plan_limit_reached", "nothing was created",
+				"Deleting a database also deletes its automatic backups.",
+				"If you are restoring, read the restore guide before you delete anything."} {
+				if !strings.Contains(detail, want) {
+					t.Errorf("detail %q lacks %q", detail, want)
+				}
+			}
+			for _, unwanted := range []string{"Delete one", "upgrade your plan"} {
+				if strings.Contains(detail, unwanted) {
+					t.Errorf("detail %q contains %q", detail, unwanted)
+				}
+			}
+		})
+	}
+}
+
+func TestDatabaseCreateErrorDetail_RestoreNotReady(t *testing.T) {
+	notReady := func(msg string) error {
+		return &client.APIError{StatusCode: http.StatusConflict, Code: client.CodeRestoreSourceNotReady, Message: msg}
+	}
+	tests := []struct {
+		name         string
+		err          error
+		src          *client.DatabaseSource
+		wantSubstr   []string
+		wantNoSubstr []string
+	}{
+		{
+			name:         "a backup source has not completed",
+			err:          notReady(`backup "nightly" has not completed`),
+			src:          &client.DatabaseSource{Backup: "nightly"},
+			wantSubstr:   []string{"has not completed", "The backup named in `source`"},
+			wantNoSubstr: []string{"restore window", "usable backup"},
+		},
+		{
+			name:         "a point in time with no window",
+			err:          notReady(`database "orders" has no restore window yet`),
+			src:          &client.DatabaseSource{Database: "orders", PointInTime: "2026-10-30T09:00:00Z"},
+			wantSubstr:   []string{"no restore window available yet", "Leave `point_in_time` unset", "latest point"},
+			wantNoSubstr: []string{"usable backup", "backup named in"},
+		},
+		{
+			name:         "a latest restore with no usable backup",
+			err:          notReady(`database "orders" has no usable backup yet`),
+			src:          &client.DatabaseSource{Database: "orders"},
+			wantSubstr:   []string{"needs a usable backup", "up to 15 minutes after a backup completes", "run `terraform apply` again"},
+			wantNoSubstr: []string{"restore window", "backup named in"},
+		},
+		{
+			name:         "a database source with reworded text still gets the database hint",
+			err:          notReady("the source is not ready"),
+			src:          &client.DatabaseSource{Database: "orders"},
+			wantSubstr:   []string{"needs a usable backup"},
+			wantNoSubstr: []string{"backup named in", "has not completed"},
+		},
+		{
+			name:         "the message is never the key",
+			err:          notReady(`backup "x" has not completed`),
+			src:          &client.DatabaseSource{Database: "orders", PointInTime: "2026-10-30T09:00:00Z"},
+			wantSubstr:   []string{"no restore window available yet"},
+			wantNoSubstr: []string{"backup named in"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := databaseCreateErrorDetail(tt.err, tt.src)
+			for _, want := range tt.wantSubstr {
+				if !strings.Contains(got, want) {
+					t.Errorf("detail missing %q:\n%s", want, got)
+				}
+			}
+			for _, no := range tt.wantNoSubstr {
+				if strings.Contains(got, no) {
+					t.Errorf("detail should not contain %q:\n%s", no, got)
+				}
+			}
+		})
+	}
+
+	t.Run("other errors keep the generic detail", func(t *testing.T) {
+		err := &client.APIError{StatusCode: http.StatusConflict, Message: "exists"}
+		if got, want := databaseCreateErrorDetail(err, nil), apiErrorDetail(err); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	})
 }
