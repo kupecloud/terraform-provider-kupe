@@ -119,8 +119,8 @@ const (
 	recoveryWindowEarliestDescription = "The oldest point you can restore to (RFC 3339)."
 	recoveryWindowLatestDescription   = "The newest point you can restore to (RFC 3339): just before a recent commit, which can be 15 " +
 		"minutes or more behind the latest one."
-	backupSizeBytesDescription = "Bytes every full backup and all WAL kept for the database take up in " +
-		"storage, manual backups included. 0 until measured."
+	backupSizeBytesDescription = "Bytes the database's backups take up in storage, manual backups " +
+		"included. 0 until measured."
 )
 
 // Descriptions of the `source` attributes.
@@ -549,6 +549,7 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 	deletionProtection := plan.DeletionProtection.ValueBool()
+	source := sourceOnCreate(plan.Source)
 	db, etag, err := r.client.CreateDatabase(ctx, client.CreateDatabaseRequest{Tags: tagsToAPI(plan.Tags),
 		Postgres:           postgresChanges(plan.Postgres, types.ObjectNull(databasePostgresAttrTypes)),
 		Name:               plan.Name.ValueString(),
@@ -558,10 +559,10 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		HighAvailability:   plan.HighAvailability.ValueBool(),
 		DeletionProtection: &deletionProtection,
 		Backup:             backupOnCreate(plan.Backup),
-		Source:             sourceOnCreate(plan.Source),
+		Source:             source,
 	})
 	if err != nil {
-		resp.Diagnostics.AddError("failed to create database", apiErrorDetail(err))
+		resp.Diagnostics.AddError("failed to create database", databaseCreateErrorDetail(err, source))
 		return
 	}
 	r.created(ctx, db, etag, &plan, &resp.State, &resp.Diagnostics)

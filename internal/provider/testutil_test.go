@@ -81,6 +81,10 @@ type mockKupeAPI struct {
 	// upgradeScript is the statuses an accepted upgrade plays out, held
 	// until its PATCH is stored.
 	upgradeScript []map[string]any
+	// databaseRestoreNotReady makes a restore from a database answer with
+	// the operator's refusal: no usable backup (latest) or no restore window
+	// (point in time).
+	databaseRestoreNotReady bool
 	// databaseRequests records each database POST and PATCH body the routes
 	// decoded.
 	databaseRequests []mockRequest
