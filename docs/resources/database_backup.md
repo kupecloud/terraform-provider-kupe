@@ -2,8 +2,7 @@
 page_title: "kupe_database_backup Resource - kupe"
 subcategory: ""
 description: |-
-  Backups and restores are not yet available on Kupe. Setting backup or source on a kupe_database, or creating a kupe_database_backup, fails with error code backups_unavailable. Keep your own backups for now.
-  Once backups are available, this resource takes a manual backup of a Kupe database. Create waits until the backup is Completed, and fails straight away if the backup fails. A backup that fails or times out on create stays in state, marked tainted. Changing name or database takes a new backup. The timeouts default to 60 minutes for create and 15 minutes for delete; set longer ones with timeouts, for example timeouts = { create = "90m" }.
+  Takes a manual backup of a Kupe database. Create waits until the backup is Completed, and fails straight away if the backup fails. A backup that fails or times out on create stays in state, marked tainted. Changing name or database takes a new backup. The timeouts default to 60 minutes for create and 15 minutes for delete; set longer ones with timeouts, for example timeouts = { create = "90m" }.
   A manual backup is kept until you delete it, even after the database is deleted, and a new database can be restored from it with source.backup on kupe_database. It is deleted with your account. A database can keep up to 20 manual backups. You can read and delete a backup even while the platform has databases or backups switched off.
   What destroy deletes
   Destroying this resource deletes the backup: it can no longer be restored from. Destroying the kupe_database it was taken of leaves this backup in place. From the kupe_database page: Deleting a database removes it and its automatic backups immediately, and they cannot be restored. Manual backups stay until you delete them.
@@ -11,9 +10,7 @@ description: |-
 
 # kupe_database_backup (Resource)
 
-Backups and restores are not yet available on Kupe. Setting `backup` or `source` on a `kupe_database`, or creating a `kupe_database_backup`, fails with error code `backups_unavailable`. Keep your own backups for now.
-
-Once backups are available, this resource takes a manual backup of a Kupe database. Create waits until the backup is `Completed`, and fails straight away if the backup fails. A backup that fails or times out on create stays in state, marked tainted. Changing `name` or `database` takes a new backup. The timeouts default to 60 minutes for create and 15 minutes for delete; set longer ones with `timeouts`, for example `timeouts = { create = "90m" }`.
+Takes a manual backup of a Kupe database. Create waits until the backup is `Completed`, and fails straight away if the backup fails. A backup that fails or times out on create stays in state, marked tainted. Changing `name` or `database` takes a new backup. The timeouts default to 60 minutes for create and 15 minutes for delete; set longer ones with `timeouts`, for example `timeouts = { create = "90m" }`.
 
 A manual backup is kept until you delete it, even after the database is deleted, and a new database can be restored from it with `source.backup` on `kupe_database`. It is deleted with your account. A database can keep up to 20 manual backups. You can read and delete a backup even while the platform has databases or backups switched off.
 
@@ -24,9 +21,6 @@ Destroying this resource deletes the backup: it can no longer be restored from. 
 ## Example Usage
 
 ```terraform
-# Backups are not yet available on Kupe: applying this fails with
-# backups_unavailable until they are.
-#
 # Take a manual backup before a schema migration. It is kept until you delete
 # it, even after the database is deleted. Set `name` when a restored database
 # refers to the backup.
