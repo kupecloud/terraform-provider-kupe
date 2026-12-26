@@ -68,7 +68,7 @@ jobs:
         id: semantic
         uses: cycjimmy/semantic-release-action@b12c8f6015dc215fe37bc154d4ad456dd3833c90 # v6.0.0
         with:
-          semantic_version: 24
+          semantic_version: 26
           # @semantic-release/exec + @semantic-release/git are pre-installed
           # so per-repo `.releaserc.json` can use them to bump in-repo files
           # (e.g. chart/Chart.yaml appVersion) and commit the bump back to
