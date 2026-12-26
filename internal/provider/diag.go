@@ -247,14 +247,27 @@ func restoreNotReadyHint(src *client.DatabaseSource) string {
 	}
 }
 
+// databasePlanLimitHint is the plan_limit_reached hint for a database. It
+// does not suggest deleting one, as apiErrorDetail does for other resources: a
+// database's automatic backups go with it, and someone restoring may be
+// about to delete the database they need them from.
+const databasePlanLimitHint = "Your plan has no room for another one, so nothing was created. Deleting a " +
+	"database also deletes its automatic backups. If you are restoring, read the restore guide before you " +
+	"delete anything."
+
 // databaseCreateErrorDetail is apiErrorDetail for the create of a database:
 // a restore_source_not_ready refusal gets the hint for the source the request
-// named (restoreNotReadyHint).
+// named (restoreNotReadyHint), and plan_limit_reached gets
+// databasePlanLimitHint.
 func databaseCreateErrorDetail(err error, src *client.DatabaseSource) string {
 	var apiErr *client.APIError
-	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict &&
-		apiErr.Code == client.CodeRestoreSourceNotReady {
-		return apiErrorSummary(apiErr) + "\n\n" + restoreNotReadyHint(src)
+	if errors.As(err, &apiErr) {
+		switch {
+		case apiErr.StatusCode == http.StatusConflict && apiErr.Code == client.CodeRestoreSourceNotReady:
+			return apiErrorSummary(apiErr) + "\n\n" + restoreNotReadyHint(src)
+		case apiErr.StatusCode == http.StatusBadRequest && apiErr.Code == client.CodePlanLimitReached:
+			return apiErrorSummary(apiErr) + "\n\n" + databasePlanLimitHint
+		}
 	}
 	return apiErrorDetail(err)
 }

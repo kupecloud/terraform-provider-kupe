@@ -839,6 +839,33 @@ func TestAPIErrorDetailRateLimitRetryAfter(t *testing.T) {
 	}
 }
 
+// TestDatabaseCreateErrorDetail_PlanLimit: a database at its plan's limit is
+// not told to delete one, which would delete that database's automatic
+// backups.
+func TestDatabaseCreateErrorDetail_PlanLimit(t *testing.T) {
+	err := &client.APIError{
+		StatusCode: http.StatusBadRequest, Code: client.CodePlanLimitReached,
+		Message: "maximum database limit reached: your plan allows 1 database(s)",
+	}
+	for name, src := range map[string]*client.DatabaseSource{"new": nil, "restore": {Database: "orders"}} {
+		t.Run(name, func(t *testing.T) {
+			detail := databaseCreateErrorDetail(err, src)
+			for _, want := range []string{"Error code: plan_limit_reached", "nothing was created",
+				"Deleting a database also deletes its automatic backups.",
+				"If you are restoring, read the restore guide before you delete anything."} {
+				if !strings.Contains(detail, want) {
+					t.Errorf("detail %q lacks %q", detail, want)
+				}
+			}
+			for _, unwanted := range []string{"Delete one", "upgrade your plan"} {
+				if strings.Contains(detail, unwanted) {
+					t.Errorf("detail %q contains %q", detail, unwanted)
+				}
+			}
+		})
+	}
+}
+
 func TestDatabaseCreateErrorDetail_RestoreNotReady(t *testing.T) {
 	notReady := func(msg string) error {
 		return &client.APIError{StatusCode: http.StatusConflict, Code: client.CodeRestoreSourceNotReady, Message: msg}
