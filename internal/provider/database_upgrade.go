@@ -177,11 +177,20 @@ func databaseUpgradeDetail(db *client.Database) string {
 	if msg := holdMessage(db); msg != "" {
 		detail += "\n\nStatus message: " + msg
 	}
+	if hold == holdSwitchedOff {
+		// The request stands: the platform starts it when upgrades are
+		// switched on again, with no further apply.
+		return detail + "\n\nThe upgrade is still requested: it may start when major upgrades are switched on " +
+			"again, and the database goes offline then. Until then the database gets no platform updates. " +
+			"Setting `version` back drops the request. " + cancelUpgradeHint(db) +
+			"\n\nThe change is recorded in Terraform state, so `terraform plan` shows no change while the " +
+			"database still runs its old major."
+	}
 	detail += "\n\nThe Kupe platform holds the database, with no platform updates, until you set `version` back " +
 		"to the major it runs. " + cancelUpgradeHint(db)
-	if hold == holdSwitchedOff {
-		detail += " Raise `version` again once the platform offers major upgrades."
-	} else {
+	// A failed upgrade's status message says what to do, which is not
+	// always to raise the version again.
+	if hold == holdRolledBack {
 		detail += " To try again, fix the cause and then raise `version` again."
 	}
 	detail += "\n\nThe change is recorded in Terraform state, so until you set `version` back " +
@@ -280,7 +289,11 @@ func findCondition(db *client.Database, t string) *client.Condition {
 // refused unless one of the holds applies.
 func cancelRefusal(db *client.Database) (summary, detail string) {
 	st := db.Status
-	if st == nil || st.ObservedGeneration < db.Generation {
+	// A platform that keeps failing to apply a change never moves
+	// observedGeneration, and backing the change out is the way to clear
+	// that, so the lag alone does not refuse a cancel then.
+	if st == nil || (st.ObservedGeneration < db.Generation &&
+		!reconcileFailing(db.Generation, st.ObservedGeneration, st.Conditions)) {
 		return "database has not applied its last change yet",
 			fmt.Sprintf("Database %q has not applied its last change yet, so setting `version` back could be "+
 				"misread and nothing was sent. Try again in a moment: run `terraform plan`, then `terraform apply`.", db.Name)

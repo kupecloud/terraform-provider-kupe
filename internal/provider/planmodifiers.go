@@ -105,7 +105,7 @@ func (m versionMovesUpModifier) PlanModifyString(ctx context.Context, req planmo
 	}
 	planned, okPlanned := majorOf(req.PlanValue.ValueString())
 	current, okCurrent := majorOf(req.StateValue.ValueString())
-	if !okPlanned || !okCurrent || planned >= current {
+	if !okPlanned || !okCurrent || planned == current {
 		return
 	}
 	var running types.String
@@ -114,6 +114,16 @@ func (m versionMovesUpModifier) PlanModifyString(ctx context.Context, req planmo
 		return
 	}
 	runningMajorVersion, okRunning := majorOf(running.ValueString())
+	if planned > current {
+		// Raising a version left below the running major upgrades nothing.
+		if !okRunning || planned > runningMajorVersion {
+			resp.Diagnostics.AddAttributeWarning(req.Path, "Major version upgrade takes the database offline",
+				fmt.Sprintf("Raising %s from %q to %q upgrades the database in place: the database is offline "+
+					"while it upgrades, and a finished upgrade cannot be undone.",
+					req.Path, req.StateValue.ValueString(), req.PlanValue.ValueString()))
+		}
+		return
+	}
 	if !okRunning || planned == runningMajorVersion {
 		return
 	}
