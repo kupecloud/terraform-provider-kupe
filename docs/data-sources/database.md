@@ -41,7 +41,7 @@ output "orders_db_running_version" {
 - `last_backup_at` (String) When the newest full backup finished (RFC 3339). Empty until the first backup completes.
 - `phase` (String) Current phase: Pending, Provisioning, Running, Upgrading, Degraded or Terminating. It is `Upgrading` while a major version upgrade is running and the database is offline.
 - `postgres` (Attributes) The database's PostgreSQL databases, declared roles, extensions and connection pooler. (see [below for nested schema](#nestedatt--postgres))
-- `recovery_window` (Attributes) The restore window: the oldest and newest points you can restore the database to. Null until the backups report them. (see [below for nested schema](#nestedatt--recovery_window))
+- `recovery_window` (Attributes) The restore window: the oldest and newest points you can restore the database to. Null while there is no window, as before the first one, after it starts again, or on a quiet database. Restoring to the latest point does not need it. (see [below for nested schema](#nestedatt--recovery_window))
 - `resources` (Attributes) Resources of each instance. (see [below for nested schema](#nestedatt--resources))
 - `source` (Attributes) What the database was restored from. Null for a database that was not restored. (see [below for nested schema](#nestedatt--source))
 - `tags` (Map of String) Tags on this resource. Tags set by an app environment are not shown here.
@@ -116,7 +116,7 @@ Read-Only:
 Read-Only:
 
 - `earliest` (String) The oldest point you can restore to (RFC 3339).
-- `latest` (String) The newest point you can restore to: the newest WAL saved (RFC 3339).
+- `latest` (String) The newest point you can restore to (RFC 3339): just before a recent commit, which can be 15 minutes or more behind the latest one.
 
 
 <a id="nestedatt--resources"></a>
