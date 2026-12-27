@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Security policy taken from kupecloud/github-workflows renovate/default.json at fa2920f22d9c44f8d76b8c994d3e7b861a31d396, because that repo is private and a public repo cannot extend a preset hosted there (Renovate: Cannot find preset's package). This is a deliberate security subset of that preset (vulnerability alerts, minimum release age, digest pinning, no automerge), not a full copy: its grouping, labelling, schedule and custom-manager rules are left out. Review it when the preset changes.",
+  "description": "Kupe's Renovate policy for public repositories. It copies the security, hold and commit-type settings of kupecloud/github-workflows renovate/default.json (at 7b210a089b2e803d1405cee3dc0e1e5618188349), because that repo is private and a public repo cannot extend a preset hosted there (Renovate: Cannot find preset's package). Its grouping, schedule and custom-manager rules are left out. Every public kupecloud repo carries this same file, so change them all together, and review them when the preset changes. Write GitHub Action pins with the exact release in the comment (`# v7.1.0`, not `# v7`): Renovate cannot date a digest-only update of a major tag, so its 7-day hold would never end.",
   "extends": [
     "config:recommended",
     ":semanticCommits",
@@ -13,7 +13,66 @@
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "enabled": true,
+    "labels": ["security", "high-priority"],
     "minimumReleaseAge": "0 days",
-    "schedule": ["at any time"]
-  }
+    "schedule": ["at any time"],
+    "rebaseWhen": "auto",
+    "semanticCommitType": "fix"
+  },
+  "logLevelRemap": [
+    {
+      "matchMessage": "/minimumReleaseAgeBehaviour=timestamp-optional/",
+      "newLogLevel": "debug"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Only Docker Hub gives Renovate a release date for an image. An image from any other registry would wait for ever under the 7-day hold, so its PR opens with the `soak-7d` label and is merged once its latest Renovate commit is 7 days old. `rebaseWhen: never` keeps the PR on the image it opened with, so that commit can age. A security update is never held.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "/^[^/]+\\.[^/]+//",
+        "!/^(docker\\.io|index\\.docker\\.io|registry-1\\.docker\\.io)//",
+        "!/^ghcr\\.io/kupecloud//"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "addLabels": ["{{#unless isVulnerabilityAlert}}soak-7d{{/unless}}"],
+      "rebaseWhen": "never"
+    },
+    {
+      "description": "Go modules and Dockerfile base images ship in a release, so their updates are `fix`: semantic-release cuts no release for `chore`.",
+      "matchManagers": ["gomod", "dockerfile"],
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "A tool version in an Action's `with:` block (Helm, cosign) has nowhere to put a digest, so Renovate must not try to pin one: it would raise a PR it cannot write, and offer no update for Node.js, Go and Python versions.",
+      "matchManagers": ["github-actions"],
+      "matchDatasources": ["github-releases"],
+      "pinDigests": false
+    },
+    {
+      "description": "Hold Node.js on the 24 line, with its type definitions. The whole organisation moves to a new major together.",
+      "matchDepNames": ["node", "@types/node"],
+      "allowedVersions": "<25"
+    },
+    {
+      "description": "Hold Python in CI on 3.13, the version our own runner image carries. They move together.",
+      "matchDepNames": ["python"],
+      "allowedVersions": "<3.14"
+    },
+    {
+      "description": "Hold semantic-release below 26, which needs Node.js 26.13 or later. It moves together with Node.js.",
+      "matchPackageNames": ["semantic-release"],
+      "allowedVersions": "<26"
+    },
+    {
+      "description": "Hold TypeScript below 7: typescript-eslint does not support it yet.",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": "Hold cosign below 3.1 until signatures made by 3.1 are proven to pass our image verification.",
+      "matchPackageNames": ["sigstore/cosign"],
+      "allowedVersions": "<3.1.0"
+    }
+  ]
 }
