@@ -56,20 +56,20 @@ func (d *TenantDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 				Description: "Name of the tenant's current plan.",
 				Computed:    true,
 			},
-			"overage_clusters":  overageAttribute("clusters"),
-			"overage_databases": overageAttribute("databases"),
-			"overage_registry":  overageAttribute("registry storage above the plan's included storage"),
-			"overage_logs":      overageAttribute("logs"),
-			"overage_metrics":   overageAttribute("metrics"),
+			"overage_clusters":  overageAttribute("Whether new clusters and growth are allowed past the plan's credit, until the spend cap is reached."),
+			"overage_databases": overageAttribute("Whether new databases and growth are allowed past the plan's credit, until the spend cap is reached."),
+			"overage_registry":  overageAttribute("Whether pushes past the plan's included storage are accepted, up to the registry's storage limit, until the spend cap is reached. Stored images stay available and are still billed."),
+			"overage_logs":      overageAttribute("Whether log ingest past the plan's monthly allowance is accepted and billed, until the spend cap is reached."),
+			"overage_metrics":   overageAttribute("Whether new metric series past the plan's limit are accepted and billed, until the spend cap is reached."),
 		},
 	}
 }
 
 // overageAttribute is one of the tenant's overage switches. The spend cap is
 // an amount and has no attribute: the provider carries no money.
-func overageAttribute(service string) schema.BoolAttribute {
+func overageAttribute(description string) schema.BoolAttribute {
 	return schema.BoolAttribute{
-		Description: "Whether usage of " + service + " may continue past the plan's credit, up to the tenant's spend cap.",
+		Description: description,
 		Computed:    true,
 	}
 }

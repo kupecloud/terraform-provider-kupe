@@ -117,11 +117,15 @@ func (d *DatabaseDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 				},
 			},
 			"phase": schema.StringAttribute{
-				Description: "Current phase: Pending, Provisioning, Running, Degraded or Terminating.",
+				Description: "Current phase: Pending, Provisioning, Running, Upgrading, Degraded or Terminating. It is `Upgrading` while a major version upgrade is running and the database is offline.",
 				Computed:    true,
 			},
 			"current_version": schema.StringAttribute{
 				Description: "Full engine version the database runs, for example `18.0`.",
+				Computed:    true,
+			},
+			"version_end_of_support": schema.StringAttribute{
+				Description: versionEndOfSupportDescription,
 				Computed:    true,
 			},
 			"last_backup_at": schema.StringAttribute{

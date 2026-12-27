@@ -142,6 +142,7 @@ func (p *KupeProvider) Resources(_ context.Context) []func() resource.Resource {
 		NewClusterResource,
 		NewAppResource,
 		NewAppEnvironmentResource,
+		NewRunNameResource,
 		NewSecretResource,
 		NewTenantMemberResource,
 		NewAPIKeyResource,
@@ -169,6 +170,7 @@ func (p *KupeProvider) DataSources(_ context.Context) []func() datasource.DataSo
 		NewAppImageDataSource,
 		NewAppDataSource,
 		NewAppEnvironmentDataSource,
+		NewRunNameDataSource,
 	}
 }
 

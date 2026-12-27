@@ -59,11 +59,10 @@ repos:
   # wins, and CI's setup-go sets local (kupe-control-operator#555).
   - repo: local
     hooks:
-      # v2.1.6 is the version CI's go-lint job really ran (the go-lint.yaml
-      # v2.5.2 default), with this repository's .golangci.yaml. Bump separately.
+      # Match the Toolbox catalogue so CI and offline gates can read Go 1.27 export data.
       - id: golangci-lint
         name: golangci-lint
-        entry: bash .github/hooks/go-env.sh env GOWORK=off go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.1.6 run --timeout=10m
+        entry: bash .github/hooks/go-env.sh env GOWORK=off go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --timeout=10m
         language: system
         pass_filenames: false
         files: (\.go|^go\.(mod|sum)|^\.golangci\.yaml|^Makefile)$
@@ -146,7 +145,7 @@ repos:
         files: ^(internal/|scripts/|main\.go|go\.mod|Makefile)
       - id: gosec
         name: gosec
-        entry: bash .github/hooks/go-env.sh env GOWORK=off go run github.com/securego/gosec/v2/cmd/gosec@v2.25.0 -exclude-generated ./...
+        entry: bash .github/hooks/go-env.sh env GOWORK=off go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -exclude-generated ./...
         language: system
         pass_filenames: false
         files: ^(internal/|scripts/|main\.go|go\.mod|Makefile)
