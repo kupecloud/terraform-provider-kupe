@@ -32,20 +32,21 @@ output "orders_db_running_version" {
 ### Read-Only
 
 - `backup` (Attributes) Backup settings. Null when they have never been set, in which case the defaults apply: 7 days and `Daily`. (see [below for nested schema](#nestedatt--backup))
-- `backup_size_bytes` (Number) Bytes every full backup and all WAL kept for the database take up in storage, manual backups included. 0 until measured.
+- `backup_size_bytes` (Number) Bytes the database's backups take up in storage, manual backups included. 0 until measured.
 - `created_at` (String) Timestamp when the database was created.
 - `current_version` (String) Full engine version the database runs, for example `18.0`.
 - `deletion_protection` (Boolean) Whether deletion protection is on, so the platform refuses to delete the database.
 - `engine` (String) Database engine, for example `postgres`.
 - `high_availability` (Boolean) Whether the database runs two instances with a synchronous standby.
 - `last_backup_at` (String) When the newest full backup finished (RFC 3339). Empty until the first backup completes.
-- `phase` (String) Current phase: Pending, Provisioning, Running, Degraded or Terminating.
+- `phase` (String) Current phase: Pending, Provisioning, Running, Upgrading, Degraded or Terminating. It is `Upgrading` while a major version upgrade is running and the database is offline.
 - `postgres` (Attributes) The database's PostgreSQL databases, declared roles, extensions and connection pooler. (see [below for nested schema](#nestedatt--postgres))
-- `recovery_window` (Attributes) The restore window: the oldest and newest points you can restore the database to. Null until the backups report them. (see [below for nested schema](#nestedatt--recovery_window))
+- `recovery_window` (Attributes) The restore window: the oldest and newest points you can restore the database to. Null while there is no window, as before the first one, after it starts again, or on a quiet database. Restoring to the latest point does not need it. (see [below for nested schema](#nestedatt--recovery_window))
 - `resources` (Attributes) Resources of each instance. (see [below for nested schema](#nestedatt--resources))
 - `source` (Attributes) What the database was restored from. Null for a database that was not restored. (see [below for nested schema](#nestedatt--source))
 - `tags` (Map of String) Tags on this resource. Tags set by an app environment are not shown here.
 - `version` (String) Engine major version you asked for, for example `18`.
+- `version_end_of_support` (String) The date (YYYY-MM-DD) support ends for the major version the database runs, at 00:00 UTC. The database keeps running after it; move it to a newer major before then (raise `version` where the platform offers major upgrades). Empty until the platform records the date.
 
 <a id="nestedatt--backup"></a>
 ### Nested Schema for `backup`
@@ -116,7 +117,7 @@ Read-Only:
 Read-Only:
 
 - `earliest` (String) The oldest point you can restore to (RFC 3339).
-- `latest` (String) The newest point you can restore to: the newest WAL saved (RFC 3339).
+- `latest` (String) The newest point you can restore to (RFC 3339): just before a recent commit, which can be 15 minutes or more behind the latest one.
 
 
 <a id="nestedatt--resources"></a>
