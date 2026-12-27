@@ -24,9 +24,9 @@ data "kupe_tenant" "current" {}
 - `contact_email` (String) Tenant's main contact email address.
 - `display_name` (String) Tenant display name.
 - `name` (String) Tenant name.
-- `overage_clusters` (Boolean) Whether usage of clusters may continue past the plan's credit, up to the tenant's spend cap.
-- `overage_databases` (Boolean) Whether usage of databases may continue past the plan's credit, up to the tenant's spend cap.
-- `overage_logs` (Boolean) Whether usage of logs may continue past the plan's credit, up to the tenant's spend cap.
-- `overage_metrics` (Boolean) Whether usage of metrics may continue past the plan's credit, up to the tenant's spend cap.
-- `overage_registry` (Boolean) Whether usage of registry storage above the plan's included storage may continue past the plan's credit, up to the tenant's spend cap.
+- `overage_clusters` (Boolean) Whether new clusters and growth are allowed past the plan's credit, until the spend cap is reached.
+- `overage_databases` (Boolean) Whether new databases and growth are allowed past the plan's credit, until the spend cap is reached.
+- `overage_logs` (Boolean) Whether log ingest past the plan's monthly allowance is accepted and billed, until the spend cap is reached.
+- `overage_metrics` (Boolean) Whether new metric series past the plan's limit are accepted and billed, until the spend cap is reached.
+- `overage_registry` (Boolean) Whether pushes past the plan's included storage are accepted, up to the registry's storage limit, until the spend cap is reached. Stored images stay available and are still billed.
 - `plan` (String) Name of the tenant's current plan.
