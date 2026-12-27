@@ -152,7 +152,7 @@ func (v fixedValue) Description(_ context.Context) string {
 }
 
 func (v fixedValue) MarkdownDescription(_ context.Context) string {
-	return fmt.Sprintf("must be `%s`", v.value)
+	return fmt.Sprintf("must be %#q", v.value)
 }
 
 func (v fixedValue) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
