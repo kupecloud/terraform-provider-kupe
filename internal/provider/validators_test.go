@@ -78,3 +78,10 @@ func TestRegistryStorageLimitPattern(t *testing.T) {
 		}
 	}
 }
+
+func TestRegistryNameMarkdown(t *testing.T) {
+	const want = "must be `registry`"
+	if got := registryNameValidators()[0].MarkdownDescription(t.Context()); got != want {
+		t.Fatalf("registry name description = %q, want %q", got, want)
+	}
+}
