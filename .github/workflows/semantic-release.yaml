@@ -66,28 +66,21 @@ jobs:
 
       - name: Semantic Release
         id: semantic
-        uses: cycjimmy/semantic-release-action@b12c8f6015dc215fe37bc154d4ad456dd3833c90 # v6.0.0
+        uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
         with:
-          semantic_version: 24
-          # @semantic-release/exec + @semantic-release/git are pre-installed
-          # so per-repo `.releaserc.json` can use them to bump in-repo files
-          # (e.g. chart/Chart.yaml appVersion) and commit the bump back to
-          # the release tag. Repos that don't reference these plugins are
-          # unaffected — the install is harmless.
+          semantic_version: 25
           # extra_plugins is a newline-separated package list — it does NOT accept
           # comments; any '#' line is treated as a package name to install.
           #
           # conventional-changelog-conventionalcommits is PINNED. Unpinned it floats
           # to latest, and 10.4.0 (published 2026-08-18 21:37) broke every release in
           # the org: it requires conventional-changelog-writer@9+, while
-          # semantic-release 24's release-notes-generator depends on writer ^8.0.0
+          # semantic-release 25's release-notes-generator depends on writer ^8.0.0
           # ("Missing helper: conventional-changelog-conventionalcommits requires
           # conventional-changelog-writer@9 or newer"). Bump only alongside a
           # semantic-release major that ships writer 9.
           extra_plugins: |
             conventional-changelog-conventionalcommits@10.3.0
-            @semantic-release/exec
-            @semantic-release/git
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
