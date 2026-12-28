@@ -72,15 +72,11 @@ jobs:
           # extra_plugins is a newline-separated package list — it does NOT accept
           # comments; any '#' line is treated as a package name to install.
           #
-          # conventional-changelog-conventionalcommits is PINNED. Unpinned it floats
-          # to latest, and 10.4.0 (published 2026-08-18 21:37) broke every release in
-          # the org: it requires conventional-changelog-writer@9+, while
-          # semantic-release 25's release-notes-generator depends on writer ^8.0.0
-          # ("Missing helper: conventional-changelog-conventionalcommits requires
-          # conventional-changelog-writer@9 or newer"). Bump only alongside a
-          # semantic-release major that ships writer 9.
+          # conventional-changelog-conventionalcommits stays below 10: 10 needs
+          # conventional-changelog-writer 9, which only semantic-release 26 has.
+          # With 10.3.0 the release notes were empty; 10.4.0 fails the release.
           extra_plugins: |
-            conventional-changelog-conventionalcommits@10.3.0
+            conventional-changelog-conventionalcommits@9.3.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
