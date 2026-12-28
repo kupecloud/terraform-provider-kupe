@@ -41,12 +41,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # `persist-credentials: true` puts GITHUB_TOKEN in the git
-          # remote URL so semantic-release plugins (notably
-          # @semantic-release/git) can push the post-release file bumps
-          # back to main. Pushes from GITHUB_TOKEN don't trigger CI,
-          # which is exactly what we want for `chore(release): ... [skip ci]`
-          # commits — they'd otherwise loop into the next release run.
+          # Keeps GITHUB_TOKEN in the git remote settings, so semantic-release
+          # can push the release tag. It pushes no commits: .releaserc has no
+          # @semantic-release/git. A tag pushed with GITHUB_TOKEN starts no
+          # workflow, so main.yaml calls Publish itself.
           persist-credentials: true
 
       # semantic-release is a Node tool — the cycjimmy action below runs

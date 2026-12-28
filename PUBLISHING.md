@@ -197,6 +197,14 @@ compromised release will see verification warnings until they upgrade.
   overwriting assets the registries recorded breaks checksum checks.
   Afterwards confirm both registries list the version; if not, resync
   it from the registry's provider settings.
+* **The tag exists but there is no GitHub release** (`gh release view
+  <tag>` says `release not found`). semantic-release pushes the tag first
+  and creates the release after it, so a failure in between leaves only
+  the tag. Re-running Main does not help, and Publish stops because it
+  finds no release. Create the release from the existing tag, then
+  dispatch Publish as above:
+  `gh release create v<x.y.z> -R kupecloud/terraform-provider-kupe --verify-tag --title v<x.y.z> --generate-notes`.
+  Do not delete the tag or push it again.
 * **Goreleaser fails with `gpg: signing failed: No such file or
   directory`.** Either `GPG_PRIVATE_KEY` is malformed (must be ASCII-
   armored, including the `-----BEGIN PGP PRIVATE KEY BLOCK-----`
