@@ -5,7 +5,7 @@ default_install_hook_types:
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
     hooks:
       - id: detect-private-key
         # PUBLISHING.md quotes the PGP armour header as prose, not a key.
@@ -19,33 +19,33 @@ repos:
       - id: trailing-whitespace
 
   - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: 3db014c16a9d31997ab8c07a4d61fcce936c8f0d
+    rev: 3db014c16a9d31997ab8c07a4d61fcce936c8f0d # frozen: v4.4.0
     hooks:
       - id: conventional-pre-commit
         stages:
           - commit-msg
 
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: 3766ad839ad3a74558031510b3bc9872bb1d9980
+    rev: 3766ad839ad3a74558031510b3bc9872bb1d9980 # frozen: v0.22.0
     hooks:
       - id: markdownlint-cli2
         files: ^(README\.md|templates/.*\.md\.tmpl)$
 
   - repo: https://github.com/trussworks/pre-commit-hooks
-    rev: f72781be8d6b5e92653232bfb13f3f10cb1fc0c4
+    rev: f72781be8d6b5e92653232bfb13f3f10cb1fc0c4 # frozen: v2.0.0
     hooks:
       - id: markdown-toc
         files: ^README\.md$
 
   - repo: https://github.com/codespell-project/codespell
-    rev: 2ccb47ff45ad361a21071a7eedda4c37e6ae8c5a
+    rev: 2ccb47ff45ad361a21071a7eedda4c37e6ae8c5a # frozen: v2.4.2
     hooks:
       - id: codespell
         args:
           - --write-changes
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: 745eface02aef23e168a8afb6b5737818efbea95
+    rev: 745eface02aef23e168a8afb6b5737818efbea95 # frozen: v0.11.0.1
     hooks:
       - id: shellcheck
         files: ^scripts/.*\.sh$
@@ -163,6 +163,6 @@ repos:
   # Secret Protection product on private repos ($19/committer/month) and only
   # alerts AFTER the push; this refuses before the commit exists.
   - repo: https://github.com/gitleaks/gitleaks
-    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # frozen: v8.30.1
     hooks:
       - id: gitleaks

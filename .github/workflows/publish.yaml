@@ -31,6 +31,7 @@ jobs:
     name: Publish release artifacts
     runs-on: ubuntu-latest
     env:
+      # renovate: datasource=github-releases depName=goreleaser/goreleaser
       GORELEASER_VERSION: v2.15.2
     steps:
       - name: Check version

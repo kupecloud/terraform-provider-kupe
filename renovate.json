@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Kupe's Renovate policy for public repositories. It copies the security, hold and commit-type settings of kupecloud/github-workflows renovate/default.json (at 7b210a089b2e803d1405cee3dc0e1e5618188349), because that repo is private and a public repo cannot extend a preset hosted there (Renovate: Cannot find preset's package). Its grouping, schedule and custom-manager rules are left out. Every public kupecloud repo carries this same file, so change them all together, and review them when the preset changes. Write GitHub Action pins with the exact release in the comment (`# v7.1.0`, not `# v7`): Renovate cannot date a digest-only update of a major tag, so its 7-day hold would never end.",
+  "description": "Kupe's Renovate policy for public repositories. It copies the security, hold and commit-type settings of kupecloud/github-workflows renovate/default.json (at 7b210a089b2e803d1405cee3dc0e1e5618188349), because that repo is private and a public repo cannot extend a preset hosted there (Renovate: Cannot find preset's package). Its grouping, schedule and custom-manager rules are left out; the managers below cover the pins public repositories have. Every public kupecloud repo carries this same file, so change them all together, and review them when the preset changes. Write GitHub Action pins with the exact release in the comment (`# v7.1.0`, not `# v7`): Renovate cannot date a digest-only update of a major tag, so its 7-day hold would never end.",
   "extends": [
     "config:recommended",
     ":semanticCommits",
@@ -23,6 +23,74 @@
     {
       "matchMessage": "/minimumReleaseAgeBehaviour=timestamp-optional/",
       "newLogLevel": "debug"
+    }
+  ],
+  "ignorePaths": ["**/node_modules/**", "**/vendor/**", "**/test/**", "**/tests/**", "**/testdata/**", "examples/resources/**"],
+  "pre-commit": { "enabled": true },
+  "kubernetes": {
+    "managerFilePatterns": ["/^gitops/.+\\.yaml$/", "/^examples/managed-database/verify/.+\\.yaml$/"]
+  },
+  "customDatasources": {
+    "yq-linux-amd64": {
+      "description": "yq releases, each with the SHA-256 GitHub records for its yq_linux_amd64 file. yq's own checksum file is not a plain SHA-256 list, so Renovate cannot read it. Releases from before GitHub recorded a SHA-256 are left out.",
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/mikefarah/yq/releases?per_page=50",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": [$[draft = false and prerelease = false and $exists(assets[name = \"yq_linux_amd64\" and $type(digest) = \"string\"])].{\"version\": tag_name, \"releaseTimestamp\": published_at, \"digest\": $substringAfter(assets[name = \"yq_linux_amd64\"].digest, \"sha256:\")}]}"
+      ]
+    }
+  },
+  "customManagers": [
+    {
+      "description": "Go tools run or installed at a fixed version: `go run <module>/cmd/<tool>@v1.2.3`. The dependency is the module, so one tool named in several files moves in one pull request.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)Makefile$/",
+        "/(^|/)\\.pre-commit-config\\.yaml$/",
+        "/\\.sh$/",
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "(?:go|\\$\\(GO\\)) (?:run|install) (?<depName>[a-z0-9.-]+\\.[a-z]+/[A-Za-z0-9._/-]+?)(?:/cmd/[A-Za-z0-9._-]+)?@(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "datasourceTemplate": "go"
+    },
+    {
+      "description": "Python tools installed at a fixed version: `pip install \"pre-commit==4.2.0\"`.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["pip install \"?(?<depName>[a-z0-9-]+)==(?<currentValue>[0-9]+(?:\\.[0-9]+)+)"],
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "description": "A version on the line below a `# renovate: datasource=<source> depName=<name>` comment. `extractVersion` is for a version written without the `v` of its release tag.",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)Makefile$/", "/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>[^\\s]+)(?: extractVersion=(?<extractVersion>[^\\s]+))?\\n[ \\t]*[A-Za-z_-]+[ \\t]*(?::|\\?=|:=|=)[ \\t]*\"?(?<currentValue>v?[0-9]+\\.[0-9]+\\.[0-9]+)\"?\\n"
+      ]
+    },
+    {
+      "description": "A version and its SHA-256, which move together: below a `# renovate-checksum: datasource=<source> depName=<name>` comment, the version on the next line and the first SHA-256 after it.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate-checksum: datasource=(?<datasource>[a-z0-9.-]+) depName=(?<depName>[^\\s]+)\\n[ \\t]*[A-Za-z_]+: (?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)\\n[\\s\\S]{0,600}?(?:default|[A-Z]+_SHA256): (?<currentDigest>[a-f0-9]{64})\\n"
+      ]
+    },
+    {
+      "description": "Local development images written as one `name:tag@digest` string. The same image in a Compose file or a workflow service moves in the same pull request.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^security/dev-only-images\\.yaml$/",
+        "/^scripts/[^/]+\\.mjs$/",
+        "/^examples/[^/]+/README\\.md$/",
+        "/^examples/[^/]+/scripts/[^/]+\\.sh$/"
+      ],
+      "matchStrings": [
+        "(?<depName>postgres|kindest/node):(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
@@ -73,6 +141,44 @@
       "description": "Hold cosign below 3.1 until signatures made by 3.1 are proven to pass our image verification.",
       "matchPackageNames": ["sigstore/cosign"],
       "allowedVersions": "<3.1.0"
+    },
+    {
+      "description": "One pull request for all pre-commit hooks. They ship nothing.",
+      "matchManagers": ["pre-commit"],
+      "groupName": "pre-commit hooks",
+      "semanticCommitType": "chore"
+    },
+    {
+      "description": "The golangci-lint hook and the version CI runs move together.",
+      "matchPackageNames": ["golangci/golangci-lint", "github.com/golangci/golangci-lint/v2"],
+      "groupName": "golangci-lint"
+    },
+    {
+      "description": "GoReleaser in the Makefile and in the release workflow move together.",
+      "matchPackageNames": ["goreleaser/goreleaser", "github.com/goreleaser/goreleaser/v2"],
+      "groupName": "goreleaser"
+    },
+    {
+      "description": "A tool version has nowhere to put a digest, unless a checksum is written beside it.",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["go", "pypi", "github-releases"],
+      "pinDigests": false
+    },
+    {
+      "description": "Hold PostgreSQL on its major version. A new major is a planned move, not a routine update.",
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Hold the local cluster on Kubernetes 1.36. It moves to a new minor version on purpose.",
+      "matchPackageNames": ["kindest/node"],
+      "allowedVersions": "/^v1\\.36\\.[0-9]+$/"
+    },
+    {
+      "description": "The example applications are not part of a release, so their updates cut none.",
+      "matchFileNames": ["examples/**"],
+      "semanticCommitType": "chore"
     }
   ]
 }
