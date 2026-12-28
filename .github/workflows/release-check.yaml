@@ -1,0 +1,46 @@
+name: Release check
+
+# Installs GoReleaser as publish.yaml does and builds one binary with it. A
+# version that cannot be installed then fails here, not after the release tag
+# exists. A workflow of its own, not a pre-commit hook: building GoReleaser
+# takes minutes, and only these files matter to it.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "go.mod"
+      - "go.sum"
+      - ".goreleaser.yaml"
+      - "Makefile"
+      - "scripts/goreleaser.sh"
+      - ".github/workflows/publish.yaml"
+      - ".github/workflows/release-check.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  release-check:
+    name: Release check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check the release build
+        run: make release-check

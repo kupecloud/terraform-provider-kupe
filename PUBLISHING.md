@@ -120,13 +120,11 @@ You can run the publish flow end-to-end on your laptop before relying
 on CI:
 
 ```bash
-# 1. Install goreleaser (Go build, no extra deps)
-go install github.com/goreleaser/goreleaser/v2@v2.15.2
-
-# 2. Export your signing passphrase for the GPG key
+# 1. Export your signing passphrase for the GPG key
 export GPG_PASSPHRASE='...'
 
-# 3. Run goreleaser in snapshot mode (no tag required)
+# 2. Run goreleaser in snapshot mode (no tag required). The first run
+#    installs the version that publish.yaml names.
 make publish-dryrun
 ```
 

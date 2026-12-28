@@ -33,6 +33,10 @@ jobs:
     env:
       # renovate: datasource=github-releases depName=goreleaser/goreleaser
       GORELEASER_VERSION: v2.15.2
+      # GoReleaser needs a newer Go than go.mod names. Only its install step
+      # uses this one; our binaries are built with the version in go.mod.
+      # renovate: datasource=golang-version depName=go
+      GORELEASER_GO_VERSION: 1.27.5
     steps:
       - name: Check version
         env:
@@ -87,7 +91,9 @@ jobs:
       - name: Install GoReleaser
         shell: bash
         run: |
-          GOBIN="$RUNNER_TEMP/bin" go install "github.com/goreleaser/goreleaser/v2@${GORELEASER_VERSION}"
+          # Keep this command the same as in scripts/goreleaser.sh, which
+          # release-check.yaml runs on pull requests.
+          GOTOOLCHAIN="go${GORELEASER_GO_VERSION}" GOBIN="$RUNNER_TEMP/bin" go install "github.com/goreleaser/goreleaser/v2@${GORELEASER_VERSION}"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Build registry artifacts

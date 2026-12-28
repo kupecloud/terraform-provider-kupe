@@ -33,7 +33,7 @@ TF_ACC_TERRAFORM_PATH ?= $(shell command -v tofu 2>/dev/null || command -v terra
 TF_ACC_PROVIDER_HOST ?= $(if $(findstring tofu,$(TF_ACC_TERRAFORM_PATH)),registry.opentofu.org,registry.terraform.io)
 TF_ACC_PROVIDER_NAMESPACE ?= kupecloud
 
-.PHONY: all build test gosec govulncheck install local-provider tidy fmt vet tofu-validate docs-install docs-generate docs-validate docs publish-dryrun clean help go-env
+.PHONY: all build test gosec govulncheck install local-provider tidy fmt vet tofu-validate docs-install docs-generate docs-validate docs release-check publish-dryrun clean help go-env
 
 all: build
 
@@ -99,15 +99,24 @@ docs-validate: ## Validate generated registry docs
 
 docs: docs-install docs-generate docs-validate ## Install tfplugindocs, generate docs, and validate them
 
+release-check: ## Check the release config, and that release binaries are built with the Go in go.mod
+	GOCACHE="$(GOCACHE)" ./scripts/goreleaser.sh check
+	GOCACHE="$(GOCACHE)" GOWORK=off ./scripts/goreleaser.sh build --snapshot --clean --single-target --skip=before
+	@set -e; want=$$($(GO) env GOVERSION); found=0; \
+	for f in dist/*/terraform-provider-kupe*; do \
+		found=1; $(GO) version -m "$$f" | sed -n 1p; \
+		got=$$($(GO) version "$$f" | awk '{print $$NF}'); \
+		[ "$$got" = "$$want" ] || { echo "error: $$f was built with $$got, not $$want"; exit 1; }; \
+	done; [ "$$found" = 1 ]
+
 publish-dryrun: ## Dry-run goreleaser to inspect what publish.yaml would upload (see PUBLISHING.md)
-	@command -v goreleaser >/dev/null || { echo "error: goreleaser not installed; run 'go install github.com/goreleaser/goreleaser/v2@v2.15.2'"; exit 1; }
-	goreleaser release --snapshot --clean --skip=publish
+	./scripts/goreleaser.sh release --snapshot --clean --skip=publish
 	@echo
 	@echo "Artifacts:"
 	@ls dist/*.zip dist/*SHA256SUMS* 2>/dev/null
 	@echo
 	@echo "Signature requires GPG_PASSPHRASE (or an unprotected key in your GnuPG keyring)."
-	@echo "Skip signing with: goreleaser release --snapshot --clean --skip=sign,publish"
+	@echo "Skip signing with: ./scripts/goreleaser.sh release --snapshot --clean --skip=sign,publish"
 
 clean: ## Clean build artifacts
 	rm -f $(BINARY_NAME)
