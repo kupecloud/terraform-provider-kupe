@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Kupe's Renovate policy for public repositories. It copies the security, hold and commit-type settings of kupecloud/github-workflows renovate/default.json (at 7b210a089b2e803d1405cee3dc0e1e5618188349), because that repo is private and a public repo cannot extend a preset hosted there (Renovate: Cannot find preset's package). Its grouping, schedule and custom-manager rules are left out; the managers below cover the pins public repositories have. Every public kupecloud repo carries this same file, so change them all together, and review them when the preset changes. Write GitHub Action pins with the exact release in the comment (`# v7.1.0`, not `# v7`): Renovate cannot date a digest-only update of a major tag, so its 7-day hold would never end.",
+  "description": "Kupe's Renovate policy for public repositories. It copies the security, hold, limit and commit-type settings of kupecloud/github-workflows renovate/default.json (at dda65115335d28c6ad78b9b9acb3f3093252e6ab), because that repo is private and a public repo cannot extend a preset hosted there (Renovate: Cannot find preset's package). Its grouping, schedule and custom-manager rules are left out; the managers below cover the pins public repositories have. Every public kupecloud repo carries this same file, so change them all together, and review them when the preset changes. Write GitHub Action pins with the exact release in the comment (`# v7.1.0`, not `# v7`): Renovate cannot date a digest-only update of a major tag, so its 7-day hold would never end.",
   "extends": [
     "config:recommended",
     ":semanticCommits",
@@ -8,6 +8,8 @@
   ],
   "pinDigests": true,
   "minimumReleaseAge": "7 days",
+  "prConcurrentLimit": 20,
+  "prHourlyLimit": 5,
   "automerge": false,
   "postUpdateOptions": ["gomodTidy"],
   "osvVulnerabilityAlerts": true,
@@ -115,6 +117,11 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Our own images and our own Terraform provider skip the 7-day hold: we build and release them. ghcr.io gives Renovate no release date, so a held image would never move.",
+      "matchPackageNames": ["/^ghcr\\.io/kupecloud//", "kupecloud/kupe"],
+      "minimumReleaseAge": "0 days"
+    },
     {
       "description": "Only Docker Hub gives Renovate a release date for an image. An image from any other registry would wait for ever under the 7-day hold, so its PR opens with the `soak-7d` label and is merged once its latest Renovate commit is 7 days old. `rebaseWhen: never` keeps the PR on the image it opened with, so that commit can age. A security update is never held.",
       "matchDatasources": ["docker"],
