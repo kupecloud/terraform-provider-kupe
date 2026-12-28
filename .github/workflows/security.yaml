@@ -1,10 +1,10 @@
 name: Security
 
 # govulncheck used to run on every push to main (go-security.yaml v2.5.2). It
-# now runs weekly, and on demand, with the same version (v1.1.4) and the same
-# gate: it fails only on a vulnerability that is reachable from our code AND
-# has a published fix (kupecloud/github-workflows#14). It is a security check,
-# so it is not behind the KUPE_CI_HEAVY toggle. gosec runs in the PR gates.
+# now runs weekly, and on demand, with the same gate: it fails only on a
+# vulnerability that is reachable from our code AND has a published fix
+# (kupecloud/github-workflows#14). It is a security check, so it is not behind
+# the KUPE_CI_HEAVY toggle. gosec runs in the PR gates.
 # Inline because this repository is public and github-workflows is private.
 
 on:
@@ -32,7 +32,7 @@ jobs:
       - name: Install govulncheck
         shell: bash
         run: |
-          GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Run govulncheck
