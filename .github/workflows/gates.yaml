@@ -366,7 +366,7 @@ jobs:
             host: registry.terraform.io
           - runtime: terraform
             # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.+)$
-            version: "1.17.1"
+            version: "1.17.3"
             binary: terraform
             host: registry.terraform.io
     steps:
