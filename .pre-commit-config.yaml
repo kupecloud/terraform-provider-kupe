@@ -145,7 +145,7 @@ repos:
         files: ^(internal/|scripts/|main\.go|go\.mod|Makefile)
       - id: gosec
         name: gosec
-        entry: bash .github/hooks/go-env.sh env GOWORK=off go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -exclude-generated ./...
+        entry: bash .github/hooks/go-env.sh env GOWORK=off go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -exclude-generated ./...
         language: system
         pass_filenames: false
         files: ^(internal/|scripts/|main\.go|go\.mod|Makefile)
