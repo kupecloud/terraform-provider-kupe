@@ -38,7 +38,7 @@ go test -run TestAccCluster ./internal/provider/...   # narrow to one
 
 ### Terraform and OpenTofu runtime matrix
 
-The existing gate workflow runs the complete unit and mock-backed acceptance suite on OpenTofu 1.11.0 and 1.13.2, and Terraform 1.11.1 and 1.17.1. Each entry invokes `.github/hooks/go-unit-tests.sh` with its exact CLI and provider registry host. The App tests check image resolution, moving tags, unchanged applies, state retention and rendered deployment warnings on each runtime.
+The existing gate workflow runs the complete unit and mock-backed acceptance suite on OpenTofu 1.11.0 and 1.13.12, and Terraform 1.11.1 and 1.17.1. Each entry invokes `.github/hooks/go-unit-tests.sh` with its exact CLI and provider registry host. The App tests check image resolution, moving tags, unchanged applies, state retention and rendered deployment warnings on each runtime.
 
 For the same local matrix, set `TF_ACC_TERRAFORM_PATH` to the exact installed binary and `TF_ACC_PROVIDER_HOST` to `registry.opentofu.org` for OpenTofu or `registry.terraform.io` for Terraform, then run `.github/hooks/go-unit-tests.sh`. Record the actual binary version and result for each entry before claiming compatibility.
 
