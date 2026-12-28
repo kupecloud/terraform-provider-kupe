@@ -14,7 +14,7 @@ BINARY_NAME = terraform-provider-kupe
 VERSION ?= dev
 PROVIDER_ADDRESS ?= registry.terraform.io/kupecloud/kupe
 # renovate: datasource=go depName=github.com/hashicorp/terraform-plugin-docs
-TFPLUGINDOCS_VERSION ?= v0.24.0
+TFPLUGINDOCS_VERSION ?= v0.25.0
 GO := go
 GOBIN ?= $(PWD)/bin
 GOCACHE ?= $(PWD)/.tmp/go-build
