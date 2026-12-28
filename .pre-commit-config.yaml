@@ -19,14 +19,14 @@ repos:
       - id: trailing-whitespace
 
   - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: 3db014c16a9d31997ab8c07a4d61fcce936c8f0d # frozen: v4.4.0
+    rev: 33b50eb042bee26eac0ee96ad84aa9c1b4dccdd8 # frozen: v4.5.0
     hooks:
       - id: conventional-pre-commit
         stages:
           - commit-msg
 
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: 3766ad839ad3a74558031510b3bc9872bb1d9980 # frozen: v0.22.0
+    rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3 # frozen: v0.25.0
     hooks:
       - id: markdownlint-cli2
         files: ^(README\.md|templates/.*\.md\.tmpl)$
@@ -38,7 +38,7 @@ repos:
         files: ^README\.md$
 
   - repo: https://github.com/codespell-project/codespell
-    rev: 2ccb47ff45ad361a21071a7eedda4c37e6ae8c5a # frozen: v2.4.2
+    rev: 57b21406f092110c18776e39b0bda50d37c945c8 # frozen: v2.4.3
     hooks:
       - id: codespell
         args:
@@ -139,7 +139,7 @@ repos:
         files: ^(internal/.*\.go|templates/.*|examples/.*|docs/.*|scripts/.*|main\.go|go\.(mod|sum)|Makefile)$
       - id: govulncheck
         name: govulncheck
-        entry: bash .github/hooks/go-env.sh env GOWORK=off go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+        entry: bash .github/hooks/go-env.sh env GOWORK=off go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
         language: system
         pass_filenames: false
         files: ^(internal/|scripts/|main\.go|go\.mod|Makefile)
