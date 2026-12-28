@@ -30,6 +30,20 @@
   "kubernetes": {
     "managerFilePatterns": ["/^gitops/.+\\.yaml$/", "/^examples/managed-database/verify/.+\\.yaml$/"]
   },
+  "hostRules": [
+    {
+      "description": "Read Trivy's releases without a token. The aquasecurity organization has an IP allow list, so GitHub refuses a request that carries Renovate's token, although anyone can read these releases. Renovate then drops the Trivy pin with a lookup error. The list of versions still needs the token, so this path stays below the repository.",
+      "hostType": "github-release-attachments",
+      "matchHost": "https://api.github.com/repos/aquasecurity/trivy/releases/",
+      "token": ""
+    },
+    {
+      "description": "Trivy's checksum files, for the same reason.",
+      "hostType": "github-release-attachments",
+      "matchHost": "https://github.com/aquasecurity/trivy/releases/",
+      "token": ""
+    }
+  ],
   "customDatasources": {
     "yq-linux-amd64": {
       "description": "yq releases, each with the SHA-256 GitHub records for its yq_linux_amd64 file. yq's own checksum file is not a plain SHA-256 list, so Renovate cannot read it. Releases from before GitHub recorded a SHA-256 are left out.",
@@ -91,6 +105,13 @@
         "(?<depName>postgres|kindest/node):(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "description": "The commit preset that semantic-release loads, listed under `extra_plugins`. Renovate itself reads only `semantic_version` there.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["(?<depName>conventional-changelog-conventionalcommits)@(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"],
+      "datasourceTemplate": "npm"
     }
   ],
   "packageRules": [
@@ -131,6 +152,11 @@
       "description": "Hold semantic-release below 26, which needs Node.js 26.13 or later. It moves together with Node.js.",
       "matchPackageNames": ["semantic-release"],
       "allowedVersions": "<26"
+    },
+    {
+      "description": "Hold the conventional commits preset below 10, which needs conventional-changelog-writer 9. semantic-release 24 and 25 ship writer 8, and the release notes come out empty. It moves together with semantic-release 26.",
+      "matchPackageNames": ["conventional-changelog-conventionalcommits"],
+      "allowedVersions": "<10"
     },
     {
       "description": "Hold TypeScript below 7: typescript-eslint does not support it yet.",
