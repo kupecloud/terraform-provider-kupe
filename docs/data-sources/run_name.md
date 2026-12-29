@@ -34,7 +34,7 @@ output "shop_hostname" {
 - `cluster` (String) Cluster the name is assigned to.
 - `created_at` (String) Timestamp when the name was claimed.
 - `hostname` (String) Full kupe.run hostname.
-- `phase` (String) Current phase of the claim: Pending, Bound, InUse or Released.
+- `phase` (String) Current phase of the claim: Pending, Bound, InUse, NoCluster (its cluster was deleted) or Released.
 - `used_by` (Attributes List) Objects using the hostname. (see [below for nested schema](#nestedatt--used_by))
 
 <a id="nestedatt--used_by"></a>

@@ -101,7 +101,7 @@ func (r *RunNameResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			},
 			"phase": schema.StringAttribute{
 				Computed:    true,
-				Description: "Current phase of the claim: Pending, Bound, InUse or Released.",
+				Description: "Current phase of the claim: Pending, Bound, InUse, NoCluster (its cluster was deleted) or Released.",
 			},
 			"used_by": schema.ListNestedAttribute{
 				Computed:    true,
