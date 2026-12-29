@@ -145,6 +145,15 @@ Single workspace, single state — one `tofu apply` exercises every public surfa
    ```
    This drops a dev override config under `.tmp/` so tofu loads the local binary directly. **Skip `tofu init`** when the dev override is active — it does a registry lookup that fails on `registry.opentofu.org`, and the override means init is unnecessary anyway.
 
+6. Test values for `kupe_secret`. The variable has no default, so every plan, apply and destroy needs it, even with `-target`:
+   ```bash
+   export TF_VAR_smoke_secret_values='{"username":"<test-user>","password":"<test-password>"}'
+   ```
+7. Enough credit for the smoke cluster to the end of the billing period, or `credit_exhausted` refuses it. For checks that do not run an app, a smaller cluster is enough:
+   ```bash
+   export TF_VAR_smoke_cluster_resources='{"cpu":"250m","memory":"512Mi","storage":"20Gi"}'
+   ```
+
 ### Run
 
 ```bash

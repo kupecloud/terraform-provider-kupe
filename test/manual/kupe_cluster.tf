@@ -7,16 +7,26 @@
 #     records it
 #   - destroy: kubectl get managedcluster -n tenant-kupe-test returns empty
 
+variable "smoke_cluster_resources" {
+  description = "Size of the shared smoke cluster. Its cost to the end of the billing period must fit the tenant's credit."
+  type = object({
+    cpu     = string
+    memory  = string
+    storage = string
+  })
+  default = {
+    cpu     = "2"
+    memory  = "4Gi"
+    storage = "20Gi"
+  }
+}
+
 resource "kupe_cluster" "smoke" {
   tags = { purpose = "provider-smoke", owner = "platform" }
   name = "smoke-cluster"
   type = "shared"
 
-  resources = {
-    cpu     = "2"
-    memory  = "4Gi"
-    storage = "20Gi"
-  }
+  resources = var.smoke_cluster_resources
 }
 
 output "smoke_cluster_endpoint" {

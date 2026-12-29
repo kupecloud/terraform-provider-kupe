@@ -4,8 +4,12 @@ Run this against production using a dedicated smoke tenant and an isolated smoke
 
 From `test/manual`, choose a fresh globally unique name. Reuse its value for the entire smoke test.
 
+OpenTofu needs a value for `smoke_secret_values` in this workspace even with `-target`; this smoke never sends it. The small cluster keeps the smoke within a Starter tenant's credit. If the create is still refused with `credit_exhausted`, use a tenant with credit left.
+
 ```bash
 export TF_VAR_run_name_smoke_name=provider-smoke-your-unique-suffix
+export TF_VAR_smoke_secret_values='{"username":"unused","password":"unused"}'
+export TF_VAR_smoke_cluster_resources='{"cpu":"250m","memory":"512Mi","storage":"20Gi"}'
 tofu validate
 tofu apply -target=kupe_run_name.smoke -target=data.kupe_run_name.smoke
 tofu state show kupe_run_name.smoke
