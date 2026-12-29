@@ -357,7 +357,7 @@ jobs:
             host: registry.opentofu.org
           - runtime: opentofu
             # renovate: datasource=github-releases depName=opentofu/opentofu extractVersion=^v(?<version>.+)$
-            version: "1.13.12"
+            version: "1.13.13"
             binary: tofu
             host: registry.opentofu.org
           - runtime: terraform
