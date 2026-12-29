@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # renovate: datasource=github-releases depName=goreleaser/goreleaser
-      GORELEASER_VERSION: v2.15.2
+      GORELEASER_VERSION: v2.20.7
       # GoReleaser needs a newer Go than go.mod names. Only its install step
       # uses this one; our binaries are built with the version in go.mod.
       # renovate: datasource=golang-version depName=go
