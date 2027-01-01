@@ -1,0 +1,48 @@
+name: Public text
+
+# This repository is public: a pull request's title and description must make
+# sense to someone outside Kupe. Runs on the text only and checks out nothing.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: public-text-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  public-text:
+    name: public text
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Renovate quotes upstream release notes.
+    if: github.event.pull_request.user.login != 'renovate[bot]'
+    steps:
+      - name: Check the title and description
+        shell: bash
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          # Hidden markers are left out.
+          text="$(printf '%s\n%s\n' "$TITLE" "$BODY" | perl -0pe 's/<!--.*?-->//gs')"
+          failed=0
+          check() {
+            local what="$1" pattern="$2" found
+            found="$(perl -ne "while (/$pattern/g) { print \"\$&\n\" }" <<< "$text" | sort -u)"
+            if [ -n "$found" ]; then
+              echo "::error::$what: $(tr '\n' ' ' <<< "$found")"
+              failed=1
+            fi
+          }
+          check "Not a public repository" '\bkupecloud\/(?!(?:examples|hello-kupe|homebrew-tap|kupe-cli|scoop-bucket|status|terraform-provider-kupe|tap|kupe)(?![\w-]))[\w.-]+'
+          check "Task code" '\b(?!(?:CVE|GO|GHSA|SHA|UTF|RFC|ISO|AES|CWE|ES|RS|HS|TLS|MPL)-)[A-Z][A-Z0-9]{1,7}-\d+[a-z]?\b'
+          check "Path on someone's computer" '\/Users\/\w+|~\/git\b|\.worktrees\b|notes\/handovers'
+          if [ "$failed" -ne 0 ]; then
+            echo "Say what changed for a user of this repository, then edit the title or description. This check runs again by itself."
+            exit 1
+          fi
+          echo "The title and description are fit for the public."
