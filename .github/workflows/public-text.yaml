@@ -27,8 +27,8 @@ jobs:
           BODY: ${{ github.event.pull_request.body }}
         run: |
           set -euo pipefail
-          # Hidden markers are left out.
-          text="$(printf '%s\n%s\n' "$TITLE" "$BODY" | perl -0pe 's/<!--.*?-->//gs')"
+          # Our automation's own hidden markers are left out.
+          text="$(printf '%s\n%s\n' "$TITLE" "$BODY" | perl -0pe 's/<!--\s*kupey:[^>]*-->//g')"
           failed=0
           check() {
             local what="$1" pattern="$2" found
@@ -38,9 +38,9 @@ jobs:
               failed=1
             fi
           }
-          check "Not a public repository" '\bkupecloud\/(?!(?:examples|hello-kupe|homebrew-tap|kupe-cli|scoop-bucket|status|terraform-provider-kupe|tap|kupe)(?![\w-]))[\w.-]+'
-          check "Task code" '\b(?!(?:CVE|GO|GHSA|SHA|UTF|RFC|ISO|AES|CWE|ES|RS|HS|TLS|MPL)-)[A-Z][A-Z0-9]{1,7}-\d+[a-z]?\b'
-          check "Path on someone's computer" '\/Users\/\w+|~\/git\b|\.worktrees\b|notes\/handovers'
+          check "Not a public repository" '(?i)\bkupecloud\/(?!(?:examples|hello-kupe|homebrew-tap|kupe-cli|scoop-bucket|status|terraform-provider-kupe|tap|kupe)(?![\w-]))[\w.-]+'
+          check "Task code" '\b(?!(?:CVE|GO|GHSA|RUSTSEC|KSV|AVD|CWE|SHA|UTF|RFC|ISO|PEP|AES|RSA|ES|RS|HS|TLS|DNS|HTTP|BSD|GPL|LGPL|AGPL|MPL|CC|BY|SA|X86|RHEL)-)[A-Z][A-Z0-9]{1,7}-\d+[a-z]?\b'
+          check "Path on someone's computer" '\/Users\/\w+|~\/git\b|\.worktrees\b|\bhandovers\/'
           if [ "$failed" -ne 0 ]; then
             echo "Say what changed for a user of this repository, then edit the title or description. This check runs again by itself."
             exit 1
