@@ -297,9 +297,9 @@ func apiErrorSummary(apiErr *client.APIError) string {
 // for readiness polls means the object simply isn't observable yet, not a
 // permanent failure. The 404s that say whole services are
 // not enabled are permanent and included, as is a registry route the API does
-// not serve at all.
+// not serve at all. A job replacement ends the original job's wait.
 func isTerminalAPIError(err error) bool {
-	if client.IsRegistriesNotServed(err) || client.IsClusterAccessTokensNotServed(err) {
+	if errors.Is(err, errJobIdentityChanged) || client.IsRegistriesNotServed(err) || client.IsClusterAccessTokensNotServed(err) {
 		return true
 	}
 	var apiErr *client.APIError

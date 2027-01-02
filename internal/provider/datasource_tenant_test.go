@@ -157,26 +157,44 @@ func TestAccPlanDataSource(t *testing.T) {
 		{
 			name:         "limited plan",
 			maxDatabases: float64(1),
-			maxJobs:      float64(1),
+			maxJobs:      float64(10),
 			check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_databases", "1"),
-				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_jobs", "1"),
+				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_jobs", "10"),
 			),
 		},
 		{
-			name:         "unlimited plan reports 0 like max_clusters",
-			maxDatabases: float64(0),
+			name:         "unlimited jobs report 0 like max_clusters",
+			maxDatabases: float64(1),
 			maxJobs:      float64(0),
 			check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_databases", "0"),
+				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_databases", "1"),
 				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_jobs", "0"),
 			),
 		},
 		{
-			name: "limit not reported stays null",
+			name:         "null job limit",
+			maxDatabases: float64(1),
+			check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_databases", "1"),
+				resource.TestCheckNoResourceAttr("data.kupe_plan.starter", "max_jobs"),
+			),
+		},
+		{
+			name:         "unlimited databases",
+			maxDatabases: float64(0),
+			maxJobs:      float64(10),
+			check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_databases", "0"),
+				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_jobs", "10"),
+			),
+		},
+		{
+			name:    "database limit not reported stays null",
+			maxJobs: float64(10),
 			check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckNoResourceAttr("data.kupe_plan.starter", "max_databases"),
-				resource.TestCheckNoResourceAttr("data.kupe_plan.starter", "max_jobs"),
+				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_jobs", "10"),
 			),
 		},
 		{

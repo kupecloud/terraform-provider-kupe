@@ -2,7 +2,10 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
@@ -90,6 +93,39 @@ func jobConverged(j *client.Job) bool {
 	return jobPhase(j) == "Ready" && j.Status.ObservedGeneration >= j.Generation
 }
 
+var errJobIdentityChanged = errors.New("the job was replaced with another job of the same name. Run terraform plan again before applying")
+
+// A fresh ETag belongs to the object that returned it. Pin the UID for this
+// operation so neither a retry nor a readiness poll can follow a replacement.
+func (r *JobResource) guarded(uid string) managedResource[JobResourceModel, client.Job] {
+	guarded := r.managedResource
+	kind := *r.kind
+	guarded.kind = &kind
+	kind.get = func(ctx context.Context, c *client.Client, m *JobResourceModel) (*client.Job, string, error) {
+		job, etag, err := r.kind.get(ctx, c, m)
+		if err == nil && job.UID != uid {
+			return nil, "", errJobIdentityChanged
+		}
+		return job, etag, err
+	}
+	return guarded
+}
+
+// Import uses the shared name importer and then reads the job. Keep its
+// identity private, alongside the opaque ETag in the public state.
+func (r *JobResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	reader := r.managedResource
+	kind := *r.kind
+	reader.kind = &kind
+	kind.mapToState = func(job *client.Job, etag string, m *JobResourceModel) {
+		r.kind.mapToState(job, etag, m)
+		if resp.Private != nil {
+			resp.Diagnostics.Append(resp.Private.SetKey(ctx, "job_uid", []byte(strconv.Quote(job.UID)))...)
+		}
+	}
+	reader.Read(ctx, req, resp)
+}
+
 func (r *JobResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan JobResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -106,7 +142,11 @@ func (r *JobResource) Create(ctx context.Context, req resource.CreateRequest, re
 		resp.Diagnostics.AddError("failed to create job", apiErrorDetail(err))
 		return
 	}
-	r.created(ctx, job, etag, &plan, &resp.State, &resp.Diagnostics)
+	if resp.Private != nil {
+		resp.Diagnostics.Append(resp.Private.SetKey(ctx, "job_uid", []byte(strconv.Quote(job.UID)))...)
+	}
+	guarded := r.guarded(job.UID)
+	guarded.created(ctx, job, etag, &plan, &resp.State, &resp.Diagnostics)
 }
 
 func (r *JobResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -116,6 +156,17 @@ func (r *JobResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	uidData, diags := req.Private.GetKey(ctx, "job_uid")
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	var uid string
+	if err := json.Unmarshal(uidData, &uid); err != nil || uid == "" {
+		resp.Diagnostics.AddError("failed to update job", "Refresh the job with terraform plan before applying again.")
+		return
+	}
+	guarded := r.guarded(uid)
 	changes := plan.changes(&prior.jobModel)
 	var send patchFunc[client.Job]
 	if len(changes) > 0 {
@@ -129,5 +180,5 @@ func (r *JobResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		}
 	}
 	wait := len(changes) > 1 || (len(changes) == 1 && changes[0] != "tags")
-	r.update(ctx, &plan, &prior, prior.ETag.ValueString(), send, wait, &resp.State, &resp.Diagnostics)
+	guarded.update(ctx, &plan, &prior, prior.ETag.ValueString(), send, wait, &resp.State, &resp.Diagnostics)
 }

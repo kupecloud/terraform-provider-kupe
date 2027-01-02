@@ -20,6 +20,7 @@ type mockJobState struct {
 	jobRequests         []mockRequest
 	jobStatuses         []client.JobStatus
 	jobBeforePatch      func(map[string]any)
+	jobBeforeRead       func(map[string]any)
 }
 
 func (m *mockKupeAPI) serveJobs(w http.ResponseWriter, r *http.Request) {
@@ -47,6 +48,10 @@ func (m *mockKupeAPI) serveJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
+		if m.jobBeforeRead != nil {
+			m.jobBeforeRead(job)
+			m.jobBeforeRead = nil
+		}
 		m.jobRequests = append(m.jobRequests, mockRequest{method: r.Method})
 		if len(m.jobStatuses) > 0 {
 			job["status"] = m.jobStatuses[0]
@@ -156,15 +161,21 @@ func (m *mockKupeAPI) patchJob(w http.ResponseWriter, r *http.Request, job map[s
 		mockError(w, http.StatusPreconditionFailed, "precondition_failed", "the job changed")
 		return false
 	}
+	if schedule, ok := body["schedule"].(map[string]any); ok && len(schedule) == 1 && schedule["paused"] == true {
+		previous, ok := job["schedule"].(*client.JobSchedule)
+		if !ok || previous == nil {
+			mockError(w, http.StatusBadRequest, "", "schedule.cron is required")
+			return false
+		}
+		req.Schedule.Cron = previous.Cron
+		req.Schedule.TimeZone = previous.TimeZone
+	}
 	for key, value := range body {
 		if key == "serviceAccountName" && value == nil {
 			value = ""
 		}
-		if key == "schedule" && req.Schedule != nil && req.Schedule.Paused && len(value.(map[string]any)) == 1 {
-			previous := job["schedule"].(*client.JobSchedule)
-			copySchedule := *previous
-			copySchedule.Paused = true
-			value = &copySchedule
+		if key == "schedule" {
+			value = req.Schedule
 		}
 		job[key] = value
 	}

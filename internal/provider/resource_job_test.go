@@ -332,6 +332,8 @@ func TestAccJob_staleETag(t *testing.T) {
 		want    int
 		failure *regexp.Regexp
 	}{
+		{"replacement with same settings", func(job map[string]any) { job["uid"] = "replacement" }, 1, regexp.MustCompile(wrappedText("Run terraform plan again"))},
+		{"replacement on another cluster", func(job map[string]any) { job["uid"] = "replacement"; job["cluster"] = "other" }, 1, regexp.MustCompile(wrappedText("Run terraform plan again"))},
 		{"same settings", func(job map[string]any) { job["generation"] = int64(2) }, 2, nil},
 		{"different settings", func(job map[string]any) { job["generation"] = int64(2); job["allowRunInput"] = true }, 1, regexp.MustCompile(`job changed outside this apply`)},
 	} {
@@ -349,6 +351,49 @@ func TestAccJob_staleETag(t *testing.T) {
 			jobWrites(t, mock, http.MethodPatch, patches...)
 		})
 	}
+}
+
+func TestAccJob_replacedWhileWaiting(t *testing.T) {
+	replace := func(job map[string]any) { job["uid"] = "replacement" }
+	diagnostic := regexp.MustCompile(wrappedText("Run terraform plan again"))
+	t.Run("create", func(t *testing.T) {
+		mock := newMockKupeAPI()
+		defer mock.close()
+		mock.setState(func(m *mockKupeAPI) { m.jobBeforeRead = replace })
+		runJobSteps(t, mock, acc.TestStep{Config: jobConfig(mock, `timeouts={create="2s"}`), ExpectError: diagnostic})
+	})
+	t.Run("update", func(t *testing.T) {
+		mock := newMockKupeAPI()
+		defer mock.close()
+		runJobSteps(t, mock,
+			acc.TestStep{Config: jobConfig(mock, "")},
+			acc.TestStep{
+				Config: jobConfig(mock, "retries=2"),
+				PreConfig: func() {
+					mock.setState(func(m *mockKupeAPI) {
+						m.jobBeforePatch = func(map[string]any) { m.jobBeforeRead = replace }
+					})
+				},
+				ExpectError: diagnostic,
+			},
+		)
+		jobWrites(t, mock, http.MethodPatch, `{"retries":2}`)
+	})
+}
+
+func TestAccJob_pauseAfterAddingSchedule(t *testing.T) {
+	mock := newMockKupeAPI()
+	defer mock.close()
+	runJobSteps(t, mock,
+		acc.TestStep{Config: jobConfig(mock, "")},
+		acc.TestStep{Config: jobConfig(mock, `schedule={cron="0 2 * * *",time_zone="Europe/London"}`)},
+		acc.TestStep{Config: jobConfig(mock, `schedule={cron="0 2 * * *",time_zone="Europe/London",paused=true}`), Check: acc.ComposeAggregateTestCheckFunc(
+			acc.TestCheckResourceAttr(jobAddr, "schedule.cron", "0 2 * * *"),
+			acc.TestCheckResourceAttr(jobAddr, "schedule.time_zone", "Europe/London"),
+			acc.TestCheckResourceAttr(jobAddr, "schedule.paused", "true"),
+		)},
+	)
+	jobWrites(t, mock, http.MethodPatch, `{"schedule":{"cron":"0 2 * * *","timeZone":"Europe/London","paused":false}}`, `{"schedule":{"paused":true}}`)
 }
 
 func TestAccJob_validation(t *testing.T) {
@@ -393,6 +438,20 @@ func TestJobCreateFieldsMatchSchema(t *testing.T) {
 	}
 	if len(attrs) > 0 {
 		t.Errorf("schema attributes without a create field: %v", attrs)
+	}
+}
+
+func TestMockJobPauseWithoutSchedule(t *testing.T) {
+	mock := newMockKupeAPI()
+	defer mock.close()
+	job := map[string]any{"uid": "job-uid", "generation": int64(1), "schedule": (*client.JobSchedule)(nil)}
+	mock.jobs["nightly-report"] = job
+	request := httptest.NewRequest(http.MethodPatch, mockJobsPath+"/nightly-report", strings.NewReader(`{"schedule":{"paused":true}}`))
+	request.Header.Set("If-Match", mockTaggedETag("job-uid", 1, nil))
+	response := httptest.NewRecorder()
+	mock.handler(response, request)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("got %d, want 400", response.Code)
 	}
 }
 
