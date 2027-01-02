@@ -148,6 +148,7 @@ func TestAccPlanDataSource(t *testing.T) {
 		// maxDatabases is the plan's maxDatabases in the API response;
 		// nil leaves it out, as an older kupe-api does.
 		maxDatabases any
+		maxJobs      any
 		// registry is the plan's registry allowance; nil leaves it out, as a
 		// plan without a registry (or an older kupe-api) does.
 		registry map[string]any
@@ -156,16 +157,27 @@ func TestAccPlanDataSource(t *testing.T) {
 		{
 			name:         "limited plan",
 			maxDatabases: float64(1),
-			check:        resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_databases", "1"),
+			maxJobs:      float64(1),
+			check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_databases", "1"),
+				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_jobs", "1"),
+			),
 		},
 		{
 			name:         "unlimited plan reports 0 like max_clusters",
 			maxDatabases: float64(0),
-			check:        resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_databases", "0"),
+			maxJobs:      float64(0),
+			check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_databases", "0"),
+				resource.TestCheckResourceAttr("data.kupe_plan.starter", "max_jobs", "0"),
+			),
 		},
 		{
-			name:  "limit not reported stays null",
-			check: resource.TestCheckNoResourceAttr("data.kupe_plan.starter", "max_databases"),
+			name: "limit not reported stays null",
+			check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckNoResourceAttr("data.kupe_plan.starter", "max_databases"),
+				resource.TestCheckNoResourceAttr("data.kupe_plan.starter", "max_jobs"),
+			),
 		},
 		{
 			name:     "registry allowance",
@@ -195,6 +207,7 @@ func TestAccPlanDataSource(t *testing.T) {
 			if tt.maxDatabases != nil {
 				mock.plans["starter"]["maxDatabases"] = tt.maxDatabases
 			}
+			mock.plans["starter"]["maxJobs"] = tt.maxJobs
 			if tt.registry != nil {
 				mock.plans["starter"]["registry"] = tt.registry
 			}

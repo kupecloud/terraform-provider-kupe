@@ -64,6 +64,11 @@ func TestAPIErrorDetail(t *testing.T) {
 			wantSubstr: []string{"spec.resources.storage", "storage can only grow"},
 		},
 		{
+			name:       "404 jobs_unavailable keeps state",
+			err:        &client.APIError{StatusCode: http.StatusNotFound, Code: client.CodeJobsUnavailable},
+			wantSubstr: []string{jobUnavailableMessage},
+		},
+		{
 			name: "404 databases_unavailable says the feature is off, not that the resource is gone",
 			err: &client.APIError{
 				StatusCode: http.StatusNotFound,
@@ -592,6 +597,11 @@ func TestIsTerminalAPIError(t *testing.T) {
 		{
 			"404 databases_unavailable is terminal",
 			&client.APIError{StatusCode: http.StatusNotFound, Code: client.CodeDatabasesUnavailable},
+			true,
+		},
+		{
+			"404 jobs_unavailable is terminal",
+			&client.APIError{StatusCode: http.StatusNotFound, Code: client.CodeJobsUnavailable},
 			true,
 		},
 		{

@@ -295,7 +295,7 @@ func apiErrorSummary(apiErr *client.APIError) string {
 // buries the real cause behind a generic "timed out" warning. A plain 404 is
 // deliberately excluded — it is the success signal for deletion polls and
 // for readiness polls means the object simply isn't observable yet, not a
-// permanent failure. The 404s that say managed databases or the registry are
+// permanent failure. The 404s that say whole services are
 // not enabled are permanent and included, as is a registry route the API does
 // not serve at all.
 func isTerminalAPIError(err error) bool {
@@ -312,7 +312,7 @@ func isTerminalAPIError(err error) bool {
 	case http.StatusNotFound:
 		// A disabled feature does not come back by waiting.
 		return apiErr.Code == client.CodeDatabasesUnavailable || apiErr.Code == client.CodeRegistriesUnavailable ||
-			apiErr.Code == client.CodeAppsUnavailable || apiErr.Code == client.CodeBackupsUnavailable
+			apiErr.Code == client.CodeAppsUnavailable || apiErr.Code == client.CodeJobsUnavailable || apiErr.Code == client.CodeBackupsUnavailable
 	default:
 		return false
 	}
@@ -449,6 +449,9 @@ func apiErrorDetail(err error) string {
 	case http.StatusNotFound:
 		if apiErr.Code == client.CodeDatabasesUnavailable {
 			return base + "\n\nDatabases are not enabled for this Kupe Cloud environment. Existing databases can still be read, have deletion protection turned off, and be deleted, and their bindings deleted or have namespaces removed; other changes are refused. Terraform state is kept unchanged. Contact Kupe Cloud support if you expected databases to be available."
+		}
+		if apiErr.Code == client.CodeJobsUnavailable {
+			return base + "\n\nJobs are not enabled for this Kupe Cloud environment. Existing jobs can still be read, paused and deleted; other changes are refused. Terraform state is kept unchanged."
 		}
 		if apiErr.Code == client.CodeAppsUnavailable {
 			return base + "\n\nApps are not enabled for this Kupe Cloud environment. Existing apps and environments can still be read and deleted, and deletion protection can be turned off; other changes are refused. Terraform state is kept unchanged."

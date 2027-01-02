@@ -25,6 +25,7 @@ type PlanDataSourceModel struct {
 	// removes it.
 	PlatformFee  types.String `tfsdk:"platform_fee"`
 	MaxClusters  types.Int64  `tfsdk:"max_clusters"`
+	MaxJobs      types.Int64  `tfsdk:"max_jobs"`
 	MaxDatabases types.Int64  `tfsdk:"max_databases"`
 	// RegistryMaxStorage and RegistryIncludedStorage are the plan's
 	// registry allowance, null when the plan includes no registry.
@@ -66,6 +67,10 @@ func (d *PlanDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, r
 				Description: "Most databases the plan allows. `0` means unlimited. Null when the API reports no database limit for the plan.",
 				Computed:    true,
 			},
+			"max_jobs": schema.Int64Attribute{
+				Description: "Most jobs the plan allows. `0` means unlimited. Null when the API reports no job limit for the plan.",
+				Computed:    true,
+			},
 			"registry_max_storage": schema.StringAttribute{
 				Description: "Most a registry can store on the plan, with a binary unit, for example `5Gi`. `0` means " +
 					"unlimited. Null when the plan includes no registry.",
@@ -101,6 +106,7 @@ func (d *PlanDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	state.PlatformFee = types.StringNull()
 	state.MaxClusters = types.Int64Value(plan.MaxClusters)
 	state.MaxDatabases = types.Int64PointerValue(plan.MaxDatabases)
+	state.MaxJobs = types.Int64PointerValue(plan.MaxJobs)
 	state.RegistryMaxStorage, state.RegistryIncludedStorage = types.StringNull(), types.StringNull()
 	if plan.Registry != nil {
 		state.RegistryMaxStorage = types.StringValue(plan.Registry.MaxStorage)

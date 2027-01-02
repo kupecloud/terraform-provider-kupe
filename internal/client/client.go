@@ -178,7 +178,7 @@ func (e *APIError) Error() string {
 
 // IsNotFound returns true if the error is a 404 for the requested resource.
 // A 404 meaning a whole feature is unavailable (CodeDatabasesUnavailable,
-// CodeRegistriesUnavailable, CodeBackupsUnavailable) is excluded, and so is a registry route the API
+// CodeRegistriesUnavailable, CodeJobsUnavailable, CodeBackupsUnavailable) is excluded, and so is a registry route the API
 // does not serve at all (IsRegistriesNotServed), or a cluster access token
 // route (IsClusterAccessTokensNotServed): treating either as "not
 // found" would drop existing resources from state on refresh and report
@@ -191,7 +191,7 @@ func IsNotFound(err error) bool {
 	if errors.As(err, &apiErr) {
 		return apiErr.StatusCode == http.StatusNotFound &&
 			apiErr.Code != CodeDatabasesUnavailable && apiErr.Code != CodeRegistriesUnavailable &&
-			apiErr.Code != CodeAppsUnavailable && apiErr.Code != CodeVaultNotConfigured && apiErr.Code != CodeBackupsUnavailable
+			apiErr.Code != CodeAppsUnavailable && apiErr.Code != CodeJobsUnavailable && apiErr.Code != CodeVaultNotConfigured && apiErr.Code != CodeBackupsUnavailable
 	}
 	return false
 }
