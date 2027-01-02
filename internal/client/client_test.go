@@ -204,6 +204,9 @@ func TestIsNotFound(t *testing.T) {
 	if !IsNotFound(&APIError{StatusCode: 404}) {
 		t.Error("404 should be not-found")
 	}
+	if IsNotFound(&APIError{StatusCode: 404, Code: CodeJobsUnavailable}) {
+		t.Error("404 jobs_unavailable must keep job state")
+	}
 	if IsNotFound(&APIError{StatusCode: 404, Code: CodeDatabasesUnavailable}) {
 		t.Error("404 databases_unavailable must not be not-found: it says nothing about the resource")
 	}

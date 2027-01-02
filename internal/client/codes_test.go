@@ -51,6 +51,7 @@ var codeWireValues = []struct {
 	{"CodeImagePolicyDenied", CodeImagePolicyDenied, "image_policy_denied"},
 	{"CodeImageUnavailable", CodeImageUnavailable, "image_unavailable"},
 	{"CodeInvalidBindingCredentials", CodeInvalidBindingCredentials, "invalid_binding_credentials"},
+	{"CodeJobsUnavailable", CodeJobsUnavailable, "jobs_unavailable"},
 	{"CodeMajorUpgradeUnavailable", CodeMajorUpgradeUnavailable, "major_upgrade_unavailable"},
 	{"CodePaymentSetupRequired", CodePaymentSetupRequired, "payment_setup_required"},
 	{"CodePlanLimitReached", CodePlanLimitReached, "plan_limit_reached"},

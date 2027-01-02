@@ -54,6 +54,8 @@ type Plan struct {
 	// MaxDatabases is nil when the API does not report a database limit
 	// (an older kupe-api, or a plan that does not set one).
 	MaxDatabases *int64 `json:"maxDatabases,omitempty"`
+	// MaxJobs is nil when the API reports no job limit, zero for unlimited.
+	MaxJobs *int64 `json:"maxJobs,omitempty"`
 	// Registry is the plan's registry storage allowance; nil when the plan
 	// includes no registry (or the API is older than registries).
 	Registry *PlanRegistry `json:"registry,omitempty"`

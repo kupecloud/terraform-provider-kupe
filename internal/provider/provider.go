@@ -49,7 +49,7 @@ func (p *KupeProvider) Metadata(_ context.Context, _ provider.MetadataRequest, r
 
 func (p *KupeProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a Kupe Cloud tenant: apps and their environments, clusters, databases, the container registry, secrets, members, API keys and Alertmanager configuration.",
+		Description: "Manages a Kupe Cloud tenant: apps and their environments, clusters, jobs, databases, the container registry, secrets, members, API keys and alert notifications.",
 		Attributes: map[string]schema.Attribute{
 			"host": schema.StringAttribute{
 				Description: "Kupe API URL, for example `https://api.kupe.cloud`. Plain HTTP is accepted only for `localhost` and loopback addresses. Can also be set with `KUPE_HOST`.",
@@ -142,6 +142,7 @@ func (p *KupeProvider) Resources(_ context.Context) []func() resource.Resource {
 		NewClusterResource,
 		NewAppResource,
 		NewAppEnvironmentResource,
+		NewJobResource,
 		NewRunNameResource,
 		NewSecretResource,
 		NewTenantMemberResource,
@@ -170,6 +171,7 @@ func (p *KupeProvider) DataSources(_ context.Context) []func() datasource.DataSo
 		NewAppImageDataSource,
 		NewAppDataSource,
 		NewAppEnvironmentDataSource,
+		NewJobDataSource,
 		NewRunNameDataSource,
 	}
 }

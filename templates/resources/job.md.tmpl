@@ -1,0 +1,34 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile "examples/resources/kupe_job/resource.tf" }}
+
+### Delete the job
+
+Destroy ends unfinished runs and removes the job from the cluster. Reference the cluster by name from its resource so Terraform deletes the job first.
+
+### Waiting and timeouts
+
+Create and update wait for `Ready` on the current definition. A change to tags alone returns once accepted. Terraform finishes the apply without waiting for a run.
+
+If the job is `Failed` for 30 seconds after the platform sees the change, the apply fails with the status message. If the timeout expires first, the platform keeps trying. A failed create leaves the job in state, marked tainted.
+
+Delete waits until the job is gone. The default timeouts are 10 minutes each for create, update and delete. Set a longer timeout with `timeouts = { create = "20m" }`.
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Import the job by name.
+
+{{ codefile "shell" "examples/resources/kupe_job/import.sh" }}

@@ -6,7 +6,7 @@ description: |-
 
 # Kupe provider
 
-The Kupe provider manages your Kupe Cloud tenant from Terraform or OpenTofu: apps and their environments, clusters, databases, the container registry, secrets, members, API keys and your tenant's Alertmanager configuration.
+The Kupe provider manages your Kupe Cloud tenant from Terraform or OpenTofu: apps and their environments, clusters, jobs, databases, the container registry, secrets, members, API keys and your tenant's alert notifications.
 
 ## Example usage
 
@@ -41,6 +41,7 @@ Use an `https://` host. The provider accepts plain HTTP only for `localhost` and
 - `kupe_run_name`
 - `kupe_cluster`
 - `kupe_cluster_access_token`
+- `kupe_job`
 - `kupe_database`
 - `kupe_database_binding`
 - `kupe_database_backup`
@@ -58,6 +59,7 @@ Use an `https://` host. The provider accepts plain HTTP only for `localhost` and
 
 - `kupe_app_image`
 - `kupe_run_name`
+- `kupe_job`
 - `kupe_tenant`
 - `kupe_cluster`
 - `kupe_database`

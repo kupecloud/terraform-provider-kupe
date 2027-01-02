@@ -56,15 +56,19 @@ func TestGetPlan(t *testing.T) {
 	}
 }
 
-func TestGetPlan_DatabaseLimit(t *testing.T) {
+func TestGetPlan_DatabaseAndJobLimits(t *testing.T) {
 	tests := []struct {
-		name string
-		body map[string]any
-		want *int64
+		name     string
+		body     map[string]any
+		want     *int64
+		wantJobs *int64
 	}{
-		{name: "limited", body: map[string]any{"name": "pro", "maxClusters": 5, "maxDatabases": 5}, want: new(int64(5))},
-		{name: "unlimited", body: map[string]any{"name": "enterprise", "maxClusters": 0, "maxDatabases": 0}, want: new(int64(0))},
-		{name: "not reported", body: map[string]any{"name": "pro", "maxClusters": 5}, want: nil},
+		{name: "limited", body: map[string]any{"name": "pro", "maxClusters": 5, "maxDatabases": 5, "maxJobs": 10}, want: new(int64(5)), wantJobs: new(int64(10))},
+		{name: "unlimited", body: map[string]any{"name": "enterprise", "maxClusters": 0, "maxDatabases": 5, "maxJobs": 0}, want: new(int64(5)), wantJobs: new(int64(0))},
+		{name: "no job limit field", body: map[string]any{"name": "pro", "maxDatabases": 5}, want: new(int64(5))},
+		{name: "null job limit", body: map[string]any{"name": "pro", "maxDatabases": 5, "maxJobs": nil}, want: new(int64(5))},
+		{name: "no database limit field", body: map[string]any{"name": "pro", "maxJobs": 10}, wantJobs: new(int64(10))},
+		{name: "unlimited databases", body: map[string]any{"name": "enterprise", "maxDatabases": 0, "maxJobs": 10}, want: new(int64(0)), wantJobs: new(int64(10))},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -75,6 +79,9 @@ func TestGetPlan_DatabaseLimit(t *testing.T) {
 			plan, err := mock.client("acme").GetPlan(context.Background(), "pro")
 			if err != nil {
 				t.Fatal(err)
+			}
+			if (tt.wantJobs == nil) != (plan.MaxJobs == nil) || (tt.wantJobs != nil && *plan.MaxJobs != *tt.wantJobs) {
+				t.Errorf("maxJobs does not match the expected limit")
 			}
 			switch {
 			case tt.want == nil && plan.MaxDatabases != nil:

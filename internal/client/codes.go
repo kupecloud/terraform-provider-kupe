@@ -179,6 +179,9 @@ const (
 	CodeAccessTokenCollectCreatorOnly = "ACCESS_TOKEN_COLLECT_CREATOR_ONLY" // #nosec G101 -- an error code, not a credential
 )
 
+// CodeJobsUnavailable is a disabled job service, never a missing job.
+const CodeJobsUnavailable = "jobs_unavailable"
+
 // CodeAppsUnavailable is a disabled App service, never a missing instance.
 const CodeAppsUnavailable = "apps_unavailable"
 

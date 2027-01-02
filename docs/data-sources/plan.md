@@ -30,6 +30,7 @@ data "kupe_plan" "pro" {
 - `display_name` (String) Plan display name.
 - `max_clusters` (Number) Most clusters the plan allows. `0` means unlimited.
 - `max_databases` (Number) Most databases the plan allows. `0` means unlimited. Null when the API reports no database limit for the plan.
+- `max_jobs` (Number) Most jobs the plan allows. `0` means unlimited. Null when the API reports no job limit for the plan.
 - `platform_fee` (String, Deprecated) **Deprecated.** Always null: the provider returns no platform costs.
 - `registry_included_storage` (String) Registry storage included in the plan, with a binary unit, for example `1Gi`. Null when the plan includes no registry.
 - `registry_max_storage` (String) Most a registry can store on the plan, with a binary unit, for example `5Gi`. `0` means unlimited. Null when the plan includes no registry.
